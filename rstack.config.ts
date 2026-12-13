@@ -6,6 +6,7 @@ import { define } from 'rstack';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
+import { pluginFullerene } from '@c60/rspress';
 import prettierPlugin from 'eslint-config-prettier';
 
 /**
@@ -228,6 +229,7 @@ define.doc({
   // If the package name and repository name are different, correct them as needed.
   base: `/${packageJson.name.slice(packageJson.name.lastIndexOf('/') + 1)}/`,
   route: { exclude: ['components/**'] },
+  plugins: [pluginFullerene()],
   themeConfig: {
     socialLinks: [
       {

@@ -62,6 +62,9 @@
   },
   "dependencies": {},
   "devDependencies": {
+    "@c60/rspress": "^0.1.0",
+    "@carbon/styles": "^1.121.0",
+    "@carbon/web-components": "^2.69.0",
     "@rsbuild/plugin-sass": "^2.1.0",
     "@rsbuild/plugin-type-check": "^1.6.1",
     "@rsdoctor/agent-cli": "^0.1.2",
@@ -75,10 +78,10 @@
     "eslint-config-prettier": "^10.2.0",
     "happy-dom": "^21.0.4",
     "npm-run-all2": "^9.1.0",
-    "prettier-plugin-yaml": "^1.4.0",
+    "prettier-plugin-yaml": "^1.4.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "rimraf": "^6.1.4",
+    "rimraf": "^6.1.5",
     "rstack": "^0.10.2",
     "taze": "^21.3.0",
     "typescript": "^7.0.2"
