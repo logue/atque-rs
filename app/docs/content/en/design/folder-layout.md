@@ -24,7 +24,8 @@ A split writes a folder that people edit, and a merge reads it back. Atque-rs us
 │   ├── term
 │   └── 6e6f6e65
 │       └── 00128.bin
-└── Level Select Names.txt
+├── Level Select Names.txt
+└── atque.toml
 ```
 
 - A level folder is the level index with at least two digits, a space, and the name from the directory. The files in it use the name from `Minf`.
@@ -32,6 +33,7 @@ A split writes a folder that people edit, and a merge reads it back. Atque-rs us
 - `Resources` has a folder for each type. Unknown types use their four bytes as 8 hexadecimal digits.
 - Resource files are named after the ID, with 5 digits.
 - `Resource Names.txt` and `Level Select Names.txt` have one line for each name: the number, a space and the name. The latter lists only levels whose name in the directory differs from `Minf`.
+- `atque.toml` is an addition of Atque-rs. It has the encoding of the scenario, the place of the resources (`fork` or `wad`), the name inside of the file, and the type and creator in Mac OS. The original Atque ignores it, and a folder without it can be merged too.
 - If the data fork is not a Marathon 2 map, it is written as `Data.bin` instead of the level folders.
 
 ## Merging
@@ -47,4 +49,10 @@ A split writes a folder that people edit, and a merge reads it back. Atque-rs us
 - Text files are written in UTF-8.
 - Characters that a file name cannot contain are replaced on every OS in the same way, so that the same scenario always gives the same folder. The original Atque decides by the OS.
 - Negative resource IDs are written with the sign first, such as `-0012`. The original Atque writes `00-12`, which it reads back as 0.
+- A merge writes the resources to where they were. Text is `TEXT` in a resource fork and `text` in a WAD.
+- The `.sceA` file also keeps the terminals and scripts. A merge uses them if the text files are missing, which gives a warning, and for the terminals and scripts that have not changed. The original Atque replaces them with the files.
+- A resource with the same number as a level, as in Marathon RubiconX, stays in the `.sceA` file of that level.
+- For now, a split writes pictures as `.pct`, and color tables and sounds as `.bin` in the folder of their type in hexadecimal. The original Atque can merge these. Atque-rs cannot merge `.bmp`, `.jpg`, `.act` and `.wav` files yet.
+- A level name can end with half of a character, because its field has only 65 bytes. A split removes that byte and reports it.
+- The dates of a MacBinary file, the attributes of resources, and data after the end of a name are not kept. The games do not use them.
 - A file that cannot be merged is an error. The original Atque often logs it and goes on without the file.

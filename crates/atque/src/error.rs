@@ -72,6 +72,19 @@ pub enum Error {
         /// What is wrong.
         reason: &'static str,
     },
+
+    /// The format is known, but Atque-rs cannot read it yet.
+    #[error("{0} are not supported yet")]
+    Unsupported(&'static str),
+
+    /// A file of a scenario folder cannot be merged.
+    #[error("{path}: {source}")]
+    File {
+        /// Path in the scenario folder.
+        path: String,
+        /// What is wrong with the file.
+        source: Box<Error>,
+    },
 }
 
 /// Result of the functions of this crate.

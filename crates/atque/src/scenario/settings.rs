@@ -1,0 +1,147 @@
+//! `atque.toml`: what the folder layout of the original Atque cannot hold.
+//!
+//! The original Atque ignores the file, and a folder without it can be merged.
+
+use crate::encoding::TextEncoding;
+use crate::{Error, Result};
+
+/// Name of the settings file.
+pub(super) const SETTINGS_FILE: &str = "atque.toml";
+
+/// Where the resources of a scenario are.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Placement {
+    /// In the resource fork of a MacBinary file.
+    Fork,
+    /// In the WAD, as in the Windows 95 version.
+    Wad,
+}
+
+/// Settings of a scenario folder. Missing ones have defaults.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(super) struct Settings {
+    pub encoding: Option<TextEncoding>,
+    pub resources: Option<Placement>,
+    /// Name inside of the scenario file.
+    pub name: Option<String>,
+    /// File type of Mac OS.
+    pub file_type: Option<String>,
+    /// Creator of the file in Mac OS.
+    pub creator: Option<String>,
+}
+
+const ENCODINGS: [(&str, TextEncoding); 3] = [
+    ("shift-jis", TextEncoding::ShiftJis),
+    ("mac-roman", TextEncoding::MacRoman),
+    ("utf-8", TextEncoding::Utf8),
+];
+const PLACEMENTS: [(&str, Placement); 2] = [("fork", Placement::Fork), ("wad", Placement::Wad)];
+
+impl Settings {
+    /// Reads the file. This is the part of TOML that [`Self::to_text`] uses:
+    /// comments, and keys with a string.
+    pub(super) fn parse(text: &str) -> Result<Self> {
+        const BAD_LINE: Error = Error::Invalid("line that is not like key = \"value\"");
+        let mut settings = Self::default();
+        for line in text.lines().map(str::trim) {
+            if line.is_empty() || line.starts_with('#') {
+                continue;
+            }
+            let (key, value) = line.split_once('=').ok_or(BAD_LINE)?;
+            let value = unquote(value.trim()).ok_or(BAD_LINE)?;
+            match key.trim() {
+                "encoding" => settings.encoding = Some(find(&ENCODINGS, &value)?),
+                "resources" => settings.resources = Some(find(&PLACEMENTS, &value)?),
+                "name" => settings.name = Some(value),
+                "type" => settings.file_type = Some(value),
+                "creator" => settings.creator = Some(value),
+                _ => return Err(Error::Invalid("unknown key")),
+            }
+        }
+        Ok(settings)
+    }
+
+    pub(super) fn to_text(&self) -> String {
+        let encoding = self.encoding.and_then(|value| name_of(&ENCODINGS, value));
+        let resources = self.resources.and_then(|value| name_of(&PLACEMENTS, value));
+        let mut text = "# Settings of Atque-rs for merging this folder\n".to_owned();
+        for (key, value) in [
+            ("encoding", encoding),
+            ("resources", resources),
+            ("name", self.name.as_deref()),
+            ("type", self.file_type.as_deref()),
+            ("creator", self.creator.as_deref()),
+        ] {
+            if let Some(value) = value {
+                let value = value.replace('\\', "\\\\").replace('"', "\\\"");
+                text.push_str(&format!("{key} = \"{value}\"\n"));
+            }
+        }
+        text
+    }
+}
+
+fn find<T: Copy>(names: &[(&str, T)], name: &str) -> Result<T> {
+    names
+        .iter()
+        .find(|(known, _)| *known == name)
+        .map(|&(_, value)| value)
+        .ok_or(Error::Invalid("unknown value"))
+}
+
+fn name_of<T: PartialEq>(names: &[(&'static str, T)], value: T) -> Option<&'static str> {
+    names
+        .iter()
+        .find(|(_, known)| *known == value)
+        .map(|&(name, _)| name)
+}
+
+/// Returns the content of a string in quotes.
+fn unquote(value: &str) -> Option<String> {
+    let mut characters = value.strip_prefix('"')?.chars();
+    let mut content = String::new();
+    loop {
+        match characters.next()? {
+            '"' => break,
+            '\\' => match characters.next()? {
+                character @ ('"' | '\\') => content.push(character),
+                _ => return None,
+            },
+            character => content.push(character),
+        }
+    }
+    let rest = characters.as_str().trim_start();
+    (rest.is_empty() || rest.starts_with('#')).then_some(content)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn settings_survive() {
+        let settings = Settings {
+            encoding: Some(TextEncoding::ShiftJis),
+            resources: Some(Placement::Wad),
+            name: Some("a \"b\" \\ # 日本".to_owned()),
+            file_type: Some("sce2".to_owned()),
+            creator: Some("26.∞".to_owned()),
+        };
+        assert_eq!(Settings::parse(&settings.to_text()).unwrap(), settings);
+        assert_eq!(Settings::parse("").unwrap(), Settings::default());
+    }
+
+    #[test]
+    fn mistakes_are_errors() {
+        for text in [
+            "name",
+            "name = a",
+            "name = \"a",
+            "name = \"a\" b",
+            "encoding = \"ascii\"",
+            "color = \"red\"",
+        ] {
+            assert!(Settings::parse(text).is_err(), "{text}");
+        }
+    }
+}

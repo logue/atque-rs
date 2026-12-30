@@ -125,6 +125,15 @@ pub fn update(original: &[u8], text: &str, encoding: TextEncoding) -> Result<Vec
     Ok(chunk)
 }
 
+/// Returns the decoded text of each terminal in a `term` chunk, in the encoding
+/// of the game.
+pub(crate) fn raw_texts(chunk: &[u8]) -> Result<Vec<Vec<u8>>> {
+    split(chunk)?
+        .into_iter()
+        .map(|terminal| Ok(Terminal::parse(terminal)?.text))
+        .collect()
+}
+
 /// Splits a chunk into the bytes of its terminals.
 fn split(chunk: &[u8]) -> Result<Vec<&[u8]>> {
     let mut terminals = Vec::new();

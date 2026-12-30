@@ -16,7 +16,7 @@ use atque::media::liquid_types;
 use atque::resource::{Resource, ResourceFork, from_wad};
 use atque::wad::{WadFile, has_valid_checksum};
 use atque::{Error, Tag};
-use atque::{str_list, terminal};
+use atque::{scenario, str_list, terminal};
 
 fn collect(folder: &Path, extensions: &[&str], files: &mut Vec<PathBuf>) {
     for entry in fs::read_dir(folder).unwrap() {
@@ -261,6 +261,76 @@ fn real_liquids_survive_reading_and_writing() {
                     names.join(" and ")
                 );
             }
+        }
+    }
+}
+
+#[test]
+#[ignore = "needs ATQUE_TEST_DATA"]
+fn real_scenarios_survive_split_and_merge() {
+    for path in find(&["sceA", "imgA", "appl"]) {
+        let file = fs::read(&path).unwrap();
+        let split =
+            scenario::split(&file, None).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+        let merged = scenario::merge(&split.files, None)
+            .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+        assert!(merged.warnings.is_empty(), "{:?}", merged.warnings);
+        println!(
+            "{}: {} files, {}",
+            path.display(),
+            split.files.len(),
+            compare(&merged.data, &file)
+        );
+        for warning in &split.warnings {
+            println!("  {warning}");
+        }
+
+        // The dates and the attributes of MacBinary files are not kept.
+        let parts = |file: &[u8]| {
+            let Some(container) = MacBinary::parse(file).unwrap() else {
+                return (WadFile::parse(file).ok(), file.to_vec(), Vec::new());
+            };
+            let mut resources = ResourceFork::parse(&container.resource_fork)
+                .unwrap()
+                .resources;
+            resources.sort_by_key(|resource| (resource.kind, resource.id));
+            for resource in &mut resources {
+                resource.attributes = 0;
+            }
+            let wad = WadFile::parse(&container.data_fork).ok();
+            (wad, container.data_fork, resources)
+        };
+        let ((wad, data, resources), (new_wad, new_data, new_resources)) =
+            (parts(&file), parts(&merged.data));
+        assert!(
+            new_resources == resources,
+            "{}: resources differ",
+            path.display()
+        );
+        match (wad, new_wad) {
+            (Some(wad), Some(new_wad)) => {
+                assert_eq!(new_wad.levels.len(), wad.levels.len());
+                for (level, new_level) in wad.levels.iter().zip(&new_wad.levels) {
+                    let mut level = level.clone();
+                    // Some files have garbage after the NUL of a level name.
+                    let mut end = 8 + level.name().unwrap().len();
+                    // A name can end with half of a character.
+                    if TextEncoding::ShiftJis
+                        .decode(level.name().unwrap())
+                        .is_err()
+                    {
+                        end -= 1;
+                    }
+                    level.directory_data[end..].fill(0);
+                    assert!(
+                        *new_level == level,
+                        "{}: level {}",
+                        path.display(),
+                        level.index
+                    );
+                }
+            }
+            _ => assert!(new_data == data, "{}: data differs", path.display()),
         }
     }
 }

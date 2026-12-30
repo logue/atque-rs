@@ -13,6 +13,7 @@ mod error;
 pub mod macbinary;
 pub mod media;
 pub mod resource;
+pub mod scenario;
 pub mod str_list;
 mod tag;
 pub mod terminal;
