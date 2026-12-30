@@ -14,6 +14,7 @@ pub mod macbinary;
 pub mod resource;
 pub mod str_list;
 mod tag;
+pub mod terminal;
 pub mod wad;
 
 pub use error::{Error, Result};

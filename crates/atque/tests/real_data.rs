@@ -13,9 +13,9 @@ use std::path::{Path, PathBuf};
 use atque::encoding::TextEncoding;
 use atque::macbinary::MacBinary;
 use atque::resource::{Resource, ResourceFork, from_wad};
-use atque::str_list;
 use atque::wad::{WadFile, has_valid_checksum};
 use atque::{Error, Tag};
+use atque::{str_list, terminal};
 
 fn collect(folder: &Path, extensions: &[&str], files: &mut Vec<PathBuf>) {
     for entry in fs::read_dir(folder).unwrap() {
@@ -196,5 +196,40 @@ fn real_texts_survive_conversion() {
         } else {
             assert!(failures.is_empty(), "{}", failures.join("\n"));
         }
+    }
+}
+
+#[test]
+#[ignore = "needs ATQUE_TEST_DATA"]
+fn real_terminals_survive_conversion() {
+    let encoding = TextEncoding::ShiftJis;
+    for path in find(&["sceA"]) {
+        let bytes = fs::read(&path).unwrap();
+        let container = MacBinary::parse(&bytes).unwrap();
+        let data = container.map_or(bytes, |container| container.data_fork);
+        let (mut levels, mut rebuilt_same) = (0, 0);
+        for level in &WadFile::parse(&data).unwrap().levels {
+            let Some(chunk) = level.chunk(Tag::TERMINAL) else {
+                continue;
+            };
+            let name = format!("{}, level {}", path.display(), level.index);
+            let text = terminal::to_text(chunk, encoding).unwrap_or_else(|e| panic!("{name}: {e}"));
+            assert!(text.incomplete.is_empty(), "{name}: {:?}", text.incomplete);
+
+            // An unchanged text gives the original bytes.
+            let same = terminal::update(chunk, &text.text, encoding).unwrap();
+            assert!(same == chunk, "{name}: different bytes");
+
+            // Without the original, the text form is still the same.
+            let rebuilt = terminal::from_text(&text.text, encoding).unwrap();
+            let copy = terminal::to_text(&rebuilt, encoding).unwrap();
+            assert!(copy == text, "{name}: different text");
+            levels += 1;
+            rebuilt_same += usize::from(rebuilt == chunk);
+        }
+        println!(
+            "{}: {levels} levels with terminals, {rebuilt_same} identical without the original",
+            path.display()
+        );
     }
 }

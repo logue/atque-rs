@@ -63,6 +63,15 @@ pub enum Error {
         /// Column of the backslash, counted in characters from 1.
         column: usize,
     },
+
+    /// A terminal text file does not follow the format.
+    #[error("line {line}: {reason}")]
+    TerminalSyntax {
+        /// Line of the mistake, counted from 1.
+        line: usize,
+        /// What is wrong.
+        reason: &'static str,
+    },
 }
 
 /// Result of the functions of this crate.

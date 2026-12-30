@@ -15,5 +15,6 @@ Milestones and progress updates. The tasks of each phase are in `PLAN.md` §4.
 - [x] リソースフォークの読み書きと、WAD からのリソースの読み取り（2026-12-30）
 - [x] Shift_JIS / Mac OS Roman と UTF-8 の変換（2026-12-31）
 - [x] `STR#` と UTF-8 テキストの変換（2026-12-31）
-- [ ] `term`、`medi` の抽出・結合
+- [x] `term` と `.term.txt` の変換（2026-12-31）
+- [ ] `medi` の抽出・結合
 - [ ] split / merge と CLI
