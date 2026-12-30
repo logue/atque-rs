@@ -97,9 +97,9 @@ If the server is unavailable, read `TRANSLATION.md` instead, and `translation/<l
 
 - Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/),
   e.g. `fix(api): handle 429 rate limit with exponential backoff`.
-- PRs should be focused on a single purpose; aim for diffs under ~400 lines.
+- ~~PRs should be focused on a single purpose; aim for diffs under ~400 lines.~~
 - Commits and PRs are made in the name of the human you work with (their git configuration). Do not change `user.name` / `user.email`.
-- **No mention of AI**: no "Co-Authored-By: Claude/Codex", no "Generated with…", no "AI-assisted" in commits, PRs or comments.
-- Minimum **1 approving review** required before merging to `main`.
+- ~~**No mention of AI**: no "Co-Authored-By: Claude/Codex", no "Generated with…", no "AI-assisted" in commits, PRs or comments.~~
+- ~~Minimum **1 approving review** required before merging to `main`.~~
 - **Secrets and personal data**: `git diff origin/main...HEAD` contains no secret, capability URL, credential or personal path.
 - **PR description must include**: what changed, how to test, and screenshots if UI is affected.
