@@ -1,0 +1,100 @@
+# アーキテクチャ
+
+- `app/ui`: Vue 3 + Carbon Web Components（Rstack / Rsbuildでビルド）
+- `crates/atque`: シナリオを分割・結合するコアライブラリ（Rust、ファイルシステムには非依存）
+- `crates/app-core`: Rust + Tauri v2
+- `docker`: 再現可能なビルドのためのDockerfile
+- `scripts`: ビルドとリリース用のスクリプト（`scripts/container`はコンテナ内で実行）
+- `vcpkg`: vcpkgで入れるC/C++ライブラリの一覧とトリプレット
+- `app/docs`: 多言語ドキュメントサイト（Rspress）
+
+## ディレクトリ構造
+
+主なディレクトリとファイルは次のとおりです。
+
+```tree
+[プロジェクトルート]
+├── app
+│   ├── docs
+│   │   ├── content
+│   │   │   ├── en
+│   │   │   │   └── ...
+│   │   │   └── ja
+│   │   │       └── ...
+│   │   ├── theme
+│   │   │   └── index.tsx
+│   │   └── rstack.config.ts
+│   └── ui
+│       ├── src
+│       │   ├── components
+│       │   │   └── ...
+│       │   ├── composables
+│       │   │   └── ...
+│       │   ├── locales
+│       │   │   ├── en.yaml
+│       │   │   └── ja.yaml
+│       │   ├── plugins
+│       │   │   ├── carbon.ts
+│       │   │   └── i18n.ts
+│       │   ├── store
+│       │   │   └── ...
+│       │   ├── styles
+│       │   │   └── main.scss
+│       │   ├── types
+│       │   │   └── ...
+│       │   ├── App.vue
+│       │   └── main.ts
+│       ├── tests
+│       │   └── setup.ts
+│       └── rstack.config.ts
+├── crates
+│   ├── atque
+│   │   ├── src
+│   │   │   └── lib.rs
+│   │   └── Cargo.toml
+│   └── app-core
+│       ├── capabilities
+│       │   └── default.json
+│       ├── src
+│       │   ├── command.rs
+│       │   ├── error.rs
+│       │   ├── lib.rs
+│       │   ├── logging.rs
+│       │   └── main.rs
+│       ├── Cargo.toml
+│       └── tauri.conf.json
+├── docker
+│   └── ...
+├── scripts
+│   ├── build
+│   │   └── ...
+│   ├── container
+│   │   └── ...
+│   └── ...
+├── vcpkg
+│   ├── triplets
+│   │   └── ...
+│   └── packages.txt
+├── app.env
+├── Cargo.toml
+├── oxc.config.ts
+├── package.json
+├── pnpm-workspace.yaml
+└── rstack.config.ts
+```
+
+## 実行時の流れ
+
+1. フロントエンドが`composables/useAppCommands.ts`経由でTauriコマンドを呼び出す
+2. バックエンドの`crates/app-core/src/command.rs`が処理する
+3. 結果をPiniaまたはコンポーネントの状態に入れ、UIに表示する
+
+## TauriとRsbuildの接続
+
+| 場面           | Tauri側の設定        | Rsbuild側の設定                         |
+| -------------- | -------------------- | --------------------------------------- |
+| `tauri dev`    | `build.devUrl`       | `server.port: 1420`と`strictPort: true` |
+| `tauri build`  | `build.frontendDist` | 既定の出力先`app/ui/dist`               |
+| デバッグビルド | `TAURI_ENV_DEBUG`    | ソースマップを出力し、圧縮しない        |
+
+Rsbuild用のTauriプラグインは不要です。設定は`app/ui/rstack.config.ts`にあります。

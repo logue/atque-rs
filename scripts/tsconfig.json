@@ -1,0 +1,13 @@
+// TSConfig for the scripts that Node.js runs without a build step.
+{
+  "extends": "@tsconfig/node-lts/tsconfig.json",
+  "include": ["*.ts"],
+  "compilerOptions": {
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
+    "noEmit": true,
+    "types": ["node"]
+  }
+}

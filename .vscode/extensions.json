@@ -1,13 +1,9 @@
 {
   "recommendations": [
     "EditorConfig.EditorConfig",
-    "rstack.rstack",
-    "esbenp.prettier-vscode"
+    "ms-playwright.playwright",
+    "oxc.oxc-vscode",
+    "Vue.volar"
   ],
-  "unwantedRecommendations": [
-    "biomejs.biome",
-    "rstack.rslint",
-    "rstack.rstest",
-    "dbaeumer.vscode-eslint"
-  ]
+  "unwantedRecommendations": ["biomejs.biome", "dbaeumer.vscode-eslint"]
 }

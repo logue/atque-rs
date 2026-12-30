@@ -1,0 +1,61 @@
+/**
+ * Global styles
+ *
+ * Carbon Web Components carry their own styles in the shadow DOM, so only the
+ * reset, type, fonts and theme tokens are needed here.
+ */
+@use '@carbon/styles/scss/config' with (
+  $use-per-family-plex: true,
+  $font-path: '@ibm/plex'
+);
+@use '@carbon/styles/scss/fonts' with (
+  $fonts: (
+    IBM-Plex-Serif: false
+  )
+);
+@use '@carbon/styles/scss/reset';
+@use '@carbon/styles/scss/spacing' as *;
+@use '@carbon/styles/scss/theme';
+@use '@carbon/styles/scss/themes';
+@use '@carbon/styles/scss/type';
+
+// IBM Plex Sans has no CJK glyphs, so these come from the operating system.
+$font-family:
+  'IBM Plex Sans', system-ui, 'Hiragino Sans', 'Yu Gothic UI', 'Noto Sans CJK JP', sans-serif;
+
+@include type.default-type;
+
+// The class is set on <html> by ConfigStore.
+.cds--white {
+  color-scheme: light;
+
+  @include theme.theme(themes.$white);
+}
+
+.cds--g100 {
+  color-scheme: dark;
+
+  @include theme.theme(themes.$g100);
+}
+
+body {
+  background-color: theme.$background;
+  font-family: $font-family;
+  color: theme.$text-primary;
+  scrollbar-color: theme.$border-strong theme.$layer;
+  scrollbar-width: thin;
+}
+
+code,
+kbd,
+pre,
+samp,
+var {
+  font-family: 'IBM Plex Mono', monospace;
+  font-style: normal;
+}
+
+// Avoid showing raw slot content before the elements are registered.
+:not(:defined) {
+  visibility: hidden;
+}

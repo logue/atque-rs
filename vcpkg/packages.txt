@@ -1,0 +1,8 @@
+# C/C++ libraries that setup-vcpkg.sh and setup-vcpkg.ps1 install with vcpkg.
+#
+# Write one port per line, without a triplet. Features go in brackets.
+# While nothing is listed, the setup scripts do nothing and vcpkg is not needed.
+#
+# Examples:
+#   libpng
+#   libwebp[core,simd]

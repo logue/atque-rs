@@ -1,0 +1,15 @@
+[package]
+name = "atque"
+version = "0.0.0"
+authors = ["Logue"]
+edition = "2024"
+rust-version = "1.100.1"
+description = "Split and merge Marathon / Aleph One scenarios"
+readme = "../../README.md"
+repository = "https://github.com/logue/atque-rs"
+homepage = "https://logue.dev/atque-rs"
+license = "MIT"
+keywords = ["marathon", "aleph-one", "wad", "macbinary"]
+
+[lib]
+crate-type = ["cdylib", "rlib"]

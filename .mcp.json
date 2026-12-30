@@ -1,8 +1,16 @@
 {
   "mcpServers": {
     "carbon-mcp": {
-      "type": "streamable-http",
+      "type": "http",
       "url": "https://mcp.carbondesignsystem.com/mcp"
+    },
+    "tauri": {
+      "command": "npx",
+      "args": ["-y", "@hypothesi/tauri-mcp-server"]
+    },
+    "translation-guard": {
+      "command": "node",
+      "args": ["./scripts/translation-mcp.ts"]
     }
   }
 }

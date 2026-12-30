@@ -1,107 +1,74 @@
-# Rstack Library starter template
+<figure align="center">
 
-[![TypeScript](https://img.shields.io/badge/TypeScript-7-%230074c1.svg)](http://www.typescriptlang.org/)
-[![pnpm](https://img.shields.io/badge/pnpm-12-pink.svg)](https://pnpm.io/)
-[![Rstack](https://img.shields.io/badge/rsbuild-0.9.4-orange.svg)](https://rstack.rs/)
-[![X Follow](https://img.shields.io/twitter/follow/logue256?style=plastic)](https://x.com/logue256)
-[![GitHub Sponsors](https://img.shields.io/github/sponsors/logue?label=Sponsor&logo=github&color=ea4aaa)](https://github.com/sponsors/logue)
+![logo](./crates/app-core/icons/Square284x284Logo.png)
 
-## Setup
+</figure>
 
-Install the dependencies:
+# Atque-rs
 
-```bash
-pnpm install
-```
+Splits and merges [Marathon](https://alephone.lhowon.org/) / Aleph One scenarios. It is a Rust port of [Atque](https://codeberg.org/treellama/atque), written from scratch.
 
-## Get started
+> [!NOTE]
+> Atque-rs is at an early stage: splitting and merging are not implemented yet, and the app still shows the sample screen of its template. See [PLAN.md](PLAN.md) for the design and the roadmap (in Japanese).
 
-Build the library:
+## Tech Stack
 
-```bash
-pnpm run build
-```
+- **Core**: Rust, usable from the desktop app, a native CLI and WebAssembly
+- **Desktop app**: Tauri v2
+- **Frontend**: Vue 3, TypeScript, Carbon Web Components, Pinia, Vue I18n
+- **Tooling**: pnpm, Rstack (Rsbuild, Rstest, Rspress), Oxlint, Oxfmt
 
-Build for the web demo. The output is written to `src-docs/public/demo/` and displayed on the documentation site's Playground page.
+The layout is based on [fullerene-tauri-starter](https://github.com/logue/fullerene-tauri-starter).
 
-```bash
-pnpm run build:demo
-```
+## Development
 
-Buid for the documentation site.
+### Prerequisites
 
-```bash
-pnpm run build:docs
-```
+- Node.js >= 24
+- pnpm >= 12.19
+- Rust >= 1.100.1
+- [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for your OS
 
-This command builds the demo before building the documentation site.
-
-Build the library in watch mode:
+### Commands
 
 ```bash
-pnpm run dev
+pnpm install           # Install dependencies and set up the Git hooks
+pnpm run dev:tauri     # Run the desktop app
+pnpm run dev           # Run the frontend only, in the browser
+pnpm run build:tauri   # Build the desktop app
+pnpm run dev:docs      # Run the documentation site
 ```
 
-Build the documentation in watch mode:
+### Checks
 
 ```bash
-pnpm run dev:docs
+pnpm run check         # Lint and format check (Oxlint, Oxfmt)
+pnpm run type-check    # Type check, including .vue files (vize)
+pnpm run test          # Unit tests (Rstest)
+cargo clippy           # Lint the Rust code
+cargo test             # Rust tests
 ```
 
-Run tests:
+## Project Structure
 
-```bash
-pnpm run test
+```
+.
+├─ crates/          # Rust crates (Cargo workspace)
+│  ├─ atque/        # Core library: splits and merges scenarios
+│  └─ app-core/     # Tauri application
+├─ app/             # User-facing packages (pnpm workspace)
+│  ├─ ui/           # Frontend (Vue 3 + Carbon + Rstack)
+│  └─ docs/         # Documentation site (Rspress)
+├─ scripts/         # Build, release and version scripts
+├─ docker/          # Dockerfiles for reproducible builds
+├─ vcpkg/           # C/C++ libraries to install with vcpkg (none for now)
+└─ app.env          # App name, version and URLs
 ```
 
-Run tests in watch mode:
-
-```bash
-pnpm run test:watch
-```
-
-Run build analysis. (Rsdoctor)
-
-```bash
-pnpm run analyze
-```
-
-### TypeScript Configuration
-
-Separate tsconfig files for different purposes:
-
-- `tsconfig.node.json` - Bundler
-- `tsconfig.rslib.json` - Library bundling
-- `tsconfig.rsbuild.json` - Demo
-- `tsconfig.rspress.json` - documentation site
-- `tsconfig.rstest.json` - Testing
-
-## 🔒️ Safety Measures
-
-This template has `"private": true` in `package.json` as a default safety measure.
-
-**Before publishing to npm:**
-
-1. Change `"private": false`
-2. Ensure your package name is unique and correct
-3. Review your `package.json` metadata (description, keywords, repository, etc.)
-
-This prevents accidental npm publishes during development.
-
-## 📝 Checklist
-
-When using this template, follow the checklist to update your info properly.
-
-- [ ] Change the author name in LICENSE
-- [ ] Update package name and metadata in `package.json`
-- [ ] Change `umdName` in `rstack.config.ts`
-- [ ] When outputting a documentation site, if the package name in `rstack.config.ts` differs from the repository name, modify the `base` value in `define.doc` as needed. (By default, the base path is the package name with the `@` namespace removed.)
-- [ ] **Set `"private": false`** (currently `true` as a safety measure)
-- [ ] Review and adapt `AGENTS.md` for your project conventions
-- [ ] Clean up the READMEs
-- [ ] Publish your project.
+The name, version and URLs of the app come from `app.env`. After editing it, run `pnpm --filter atque-ui sync:env`.
 
 ## License
 
-©2026 by Logue.
-Licensed under the [MIT License](LICENSE).
+©2026 by Logue. Licensed under the [MIT License](LICENSE).
+
+[![GitHub Sponsors](https://img.shields.io/github/sponsors/logue?label=Sponsor&logo=github&color=ea4aaa)](https://github.com/sponsors/logue)

@@ -1,0 +1,33 @@
+# Node modules (Docker内で再インストール)
+node_modules
+app/ui/node_modules
+app/docs/node_modules
+
+# Build outputs
+dist
+.output
+app/ui/dist
+target
+vcpkg_installed
+
+# IDE
+.vscode
+.idea
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Git
+.git
+.gitignore
+
+# Logs
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# Temporary files
+*.tmp
+*.temp
+.cache

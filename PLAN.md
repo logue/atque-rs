@@ -6,7 +6,7 @@
 
 - Project: Atque-rs（Atque の Rust 移植）
 - Owner: Logue
-- Updated: 2026-12-13
+- Updated: 2026-12-30
 - Status: `Draft`
 
 ## 2. 💡 Draft Spec
@@ -21,7 +21,7 @@ Marathon / Aleph One シナリオの分割・結合ユーティリティであ�
 
 ### 2.2. Goal / Philosophy
 
-- **関心の分離 (Separation of Concerns)**: バイナリ解析・変換のコアロジックと、入出力インターフェース（CLI / Wasm / Tauri デスクトップアプリ）を完全に分離する。annealer と同じく単一クレート `atque` とし、コアは常にビルドされるライブラリ部分、インターフェースは Cargo feature（`cli` / `wasm`）で切り替える。コアモジュールは feature に依存しない（`clap` や `wasm-bindgen` を参照しない）。
+- **関心の分離 (Separation of Concerns)**: バイナリ解析・変換のコアロジックと、入出力インターフェース（CLI / Wasm / Tauri デスクトップアプリ）を完全に分離する。コアは単一クレート `atque` とし、CLI と Wasm は Cargo feature（`cli` / `wasm`）で切り替える。Tauri アプリは別クレート `crates/app-core` とし、`atque` をライブラリとして呼び出す。コアモジュールは feature に依存しない（`clap` や `wasm-bindgen` を参照しない）。
 - **非破壊ラウンドトリップ (Non-Destructive Roundtrip)**: Chisel 等による特殊ハック（複数液体メディアの `medi` チャンク等）をサニタイズで破壊せず、未変更チャンクおよび未知のディスクリプタを生バイト列のまま保持する。
 - **マルチエンコーディング透過処理**: UTF-8 を標準の内部表現としつつ、従来の MacJapanese（Apple 拡張 Shift_JIS）および MacRoman との双方向変換・自動判別をコア層で完結させる。
 - **Web ブラウザ完結動作 (Wasm First)**: ファイルシステムに依存しないインメモリ処理（`&[u8]` ⇄ 構造化データ / バイナリ）をコアの基本設計とし、ブラウザ版「Durandal Terminal Browser」や AI 翻訳パイプラインへそのまま組み込めるようにする。
@@ -31,7 +31,7 @@ Marathon / Aleph One シナリオの分割・結合ユーティリティであ�
 - コア（`crates/atque` のライブラリ部分）: WAD2 / MacBinary / リソース（TERM, STR#, MML, `medi`, PICT, CLUT）の解析・シリアライズ、文字コード変換
 - `cli` feature: ネイティブ `atque` コマンド（split / merge）
 - `wasm` feature: 同期 Wasm API（`packages/atque` で TypeScript バインディングとして公開）
-- Tauri デスクトップアプリ（`apps/desktop`）: GUI での split / merge。npm パッケージ側には CLI を持たず、コマンドライン用途はネイティブ `atque` CLI、GUI 用途は Tauri が担う。
+- Tauri デスクトップアプリ（`crates/app-core` + `app/ui`）: GUI での split / merge。npm パッケージ側には CLI を持たず、コマンドライン用途はネイティブ `atque` CLI、GUI 用途は Tauri が担う。
 - Web Components `<marathon-terminal-viewer>`（Durandal Terminal Browser）
 
 ### 2.4. Out of scope
@@ -40,69 +40,99 @@ Marathon / Aleph One シナリオの分割・結合ユーティリティであ�
 - UTF-8 版シナリオバイナリの規格策定・出力（将来の拡張候補。コアの API はこれを阻害しない設計とする）
 - マップジオメトリ（PNTS, LINS, POLY, EPNT 等）の編集・変換
 
-### 2.5. Directory Structure
+### 2.5. Tech Stack & Directory Structure
 
-[annealer](https://github.com/logue/annealer) のワークスペース構成を踏襲し、Rust クレートと TypeScript / Wasm バインディング・Web UI（Rstack / Web Components）を明確に分離する。
+[fullerene-tauri-starter](https://github.com/logue/fullerene-tauri-starter) をベースとする。スターター側の更新を取り込みやすいよう、ディレクトリ名とファイル名は変更しない（Tauri クレートのディレクトリは `app-core` のまま、パッケージ名だけ `atque-desktop` とする）。
 
-- **pnpm workspace**（`packages/*`, `apps/*`）と **Cargo workspace**（`crates/*`）の二層構成とする。
-- ルートの `rstack.config.ts` はリポジトリ共通の `define.lint` / `define.fmt` / `define.staged` のみを持ち、各パッケージが自前の `rstack.config.ts`（ビルド・テスト）を持つ。
-- `tsconfig.rstack.json` に共通コンパイラオプションを置き、各パッケージの `tsconfig.json` は用途別設定（`tsconfig.rslib.json`, `tsconfig.rstest.json` 等）を参照するだけにする。
+#### 技術スタック
+
+| 領域           | 採用技術                                                               |
+| -------------- | ---------------------------------------------------------------------- |
+| コア           | Rust 2024（`crates/atque`、FS 非依存、Wasm 対応）                      |
+| デスクトップ   | Tauri v2（`crates/app-core`）、`thiserror`、`jiff`                     |
+| フロントエンド | Vue 3、TypeScript 7、Carbon Web Components、Pinia、Vue I18n（en / ja） |
+| ビルド・テスト | Rstack（Rsbuild / Rstest / Rspress、npm パッケージは Rslib）           |
+| Lint / Format  | Oxlint + Oxfmt（`oxc.config.ts`）、Rust は `clippy` / `rustfmt`        |
+| 型チェック     | vize（`.vue` を含む）+ `tsc`                                           |
+| パッケージ管理 | pnpm workspace、Cargo workspace                                        |
+| リリース       | GitHub Actions（tauri-action）、Homebrew、Chocolatey                   |
+
+#### 構成の方針
+
+- **Cargo workspace**（`crates/*`）と **pnpm workspace**（`app/*`, `packages/*`）の二層構成とする。
+- スターターにない Atque-rs 独自の部分は `crates/atque` と `packages/*` に置く。`packages/*` は npm で公開するもの、`app/*` は公開しないアプリとサイト。
+- ルートの `rstack.config.ts` は `define.staged` のみを持ち、各パッケージが自前の `rstack.config.ts`（ビルド・テスト）を持つ。Lint / Format の設定はルートの `oxc.config.ts` に集約する。
+- アプリ名・バージョン・URL は `app.env` を正とし、`pnpm --filter atque-ui sync:env` で `app/ui/package.json`、`crates/app-core/Cargo.toml`、`crates/app-core/tauri.conf.json` に反映する。`crates/atque` のバージョンはこれとは独立に管理する。
+- アプリ名は `Atque-rs` とする。Tauri はアプリ名を実行ファイル名に使うため、`Atque` にすると、大文字と小文字を区別しないファイルシステムで CLI の `atque` と衝突する。
 - `PLAN.md` は設計とその根拠、`PROGRESS.md` は進捗を記録する。
+
+「（予定）」は、該当するフェーズで追加するもの。
 
 ```text
 atque-rs/
-├── Cargo.toml                    # Cargo workspace（members = ["crates/atque", "apps/desktop/src-tauri"], profile.wasm-release）
+├── app.env                       # アプリ名・バージョン・URL の正
+├── Cargo.toml                    # Cargo workspace（members = ["crates/*"], profile.wasm-release）
 ├── package.json                  # pnpm workspace ルート（private）
-├── pnpm-workspace.yaml           # packages/*, apps/*
-├── rstack.config.ts              # define.lint / define.fmt / define.staged のみ
-├── tsconfig.rstack.json          # 共通コンパイラオプション
+├── pnpm-workspace.yaml           # app/*, packages/*
+├── rstack.config.ts              # define.staged のみ
+├── oxc.config.ts                 # Oxlint / Oxfmt
 ├── crates/
-│   └── atque/                    # 単一クレート（crate-type = ["cdylib", "rlib"]）
-│       ├── Cargo.toml            # features: default = ["cli"], cli, wasm
-│       ├── src/
-│       │   ├── lib.rs            # コア API（FS 非依存、&[u8] in/out）
-│       │   ├── error.rs
-│       │   ├── wad/              # WAD2 パーサー / シリアライザ
-│       │   ├── macbinary/        # MacBinary II
-│       │   ├── encoding/         # UTF-8 / MacJapanese / MacRoman
-│       │   ├── resources/
-│       │   │   ├── term.rs
-│       │   │   ├── str_list.rs
-│       │   │   ├── media.rs      # medi チャンク（Chisel ハック保護）
-│       │   │   ├── pict.rs       # QuickDraw オペコードデコーダ
-│       │   │   └── clut.rs
-│       │   ├── wasm.rs           # #[cfg(feature = "wasm")] wasm-bindgen による同期 API
-│       │   └── bin/
-│       │       ├── atque.rs      # required-features = ["cli"]（clap）
-│       │       └── atque/        # CLI 専用モジュール（ファイル入出力等）
-│       └── tests/                # ラウンドトリップ等の結合テスト + fixtures/
-├── packages/
+│   ├── atque/                    # コアクレート（crate-type = ["cdylib", "rlib"]）
+│   │   ├── Cargo.toml            # features（予定）: default = ["cli"], cli, wasm
+│   │   ├── src/
+│   │   │   ├── lib.rs            # コア API（FS 非依存、&[u8] in/out）
+│   │   │   ├── error.rs          # （予定）
+│   │   │   ├── wad/              # （予定）WAD2 パーサー / シリアライザ
+│   │   │   ├── macbinary/        # （予定）MacBinary II
+│   │   │   ├── encoding/         # （予定）UTF-8 / MacJapanese / MacRoman
+│   │   │   ├── resources/        # （予定）
+│   │   │   │   ├── term.rs
+│   │   │   │   ├── str_list.rs
+│   │   │   │   ├── media.rs      # medi チャンク（Chisel ハック保護）
+│   │   │   │   ├── pict.rs       # QuickDraw オペコードデコーダ
+│   │   │   │   └── clut.rs
+│   │   │   ├── wasm.rs           # （予定）#[cfg(feature = "wasm")] wasm-bindgen による同期 API
+│   │   │   └── bin/
+│   │   │       ├── atque.rs      # （予定）required-features = ["cli"]（clap）
+│   │   │       └── atque/        # （予定）CLI 専用モジュール（ファイル入出力等）
+│   │   └── tests/                # （予定）ラウンドトリップ等の結合テスト + fixtures/
+│   └── app-core/                 # Tauri アプリ（パッケージ名 atque-desktop）
+│       ├── capabilities/         # Tauri の権限
+│       ├── icons/
+│       ├── src/                  # main.rs, command.rs, error.rs, logging.rs, lib.rs
+│       └── tauri.conf.json
+├── app/
+│   ├── ui/                       # フロントエンド（Vue 3 + Carbon, Rsbuild）
+│   │   └── src/                  # components/, composables/, locales/, plugins/, store/, styles/, types/
+│   ├── docs/                     # ドキュメントサイト（Rspress）
+│   │   └── content/{en,ja}/      # ADR は content/<lang>/design/ に置く
+│   └── demo/                     # （予定）Durandal Terminal Browser（Web 版, Rsbuild）
+├── packages/                     # （予定）
 │   ├── atque/                    # npm パッケージ `atque`: Wasm ラッパー（ESM, UMD）
 │   │   ├── scripts/build-wasm.mjs
 │   │   └── src/                  # index.ts, types/, wasm/（build:wasm の生成物）
 │   └── terminal-viewer/          # Web Components `<marathon-terminal-viewer>`
 │       └── fonts/                # AlephJPTerminal（源ノ等幅派生, WOFF2）+ OFL ライセンス文
-├── apps/
-│   ├── desktop/                  # Tauri デスクトップアプリ（crates/atque をコアとして利用）
-│   ├── demo/                     # Playground（Durandal Terminal Browser, Rsbuild）
-│   │                             #   → apps/docs/src/public/demo/ へ出力
-│   └── docs/                     # ドキュメントサイト（Rspress, src は apps/docs/src/）
-│                                 #   ADR は apps/docs/src/<lang>/guide/design/ に置く
-│                                 #   → docs/ へ出力
-└── scripts/                      # リポジトリ横断スクリプト（バージョン設定等）
+├── scripts/                      # ビルド・リリース・バージョン同期・翻訳チェック
+├── docker/                       # Linux / Windows 用ビルド環境
+├── vcpkg/                        # C/C++ ライブラリ（現時点では使わない）
+├── .choco/, .homebrew/           # 配布パッケージのテンプレート
+└── .github/                      # docs.yml（Pages）, release.yml（v* タグ）
 ```
 
 | Path                       | Contents                                    | Tool      | Output                           |
 | -------------------------- | ------------------------------------------- | --------- | -------------------------------- |
 | `crates/atque`             | Rust コアとネイティブ `atque` CLI（`cli`）  | Cargo     | `target/`                        |
 | `crates/atque`（`wasm`）   | Wasm バインディング                         | wasm-pack | `packages/atque/src/wasm/`       |
+| `crates/app-core`          | Tauri デスクトップアプリ                    | Tauri     | `target/`                        |
+| `app/ui`                   | デスクトップアプリの画面                    | Rsbuild   | `app/ui/dist/`                   |
+| `app/docs`                 | ドキュメントサイト                          | Rspress   | `app/docs/dist/`                 |
+| `app/demo`                 | Durandal Terminal Browser（Web 版）         | Rsbuild   | `app/docs/content/public/demo/`  |
 | `packages/atque`           | npm パッケージ `atque`（ライブラリ）        | Rslib     | `packages/atque/dist/`           |
 | `packages/terminal-viewer` | Web Components `<marathon-terminal-viewer>` | Rslib     | `packages/terminal-viewer/dist/` |
-| `apps/desktop`             | Tauri デスクトップアプリ                    | Tauri     | `target/`                        |
-| `apps/demo`                | Playground（Durandal Terminal Browser）     | Rsbuild   | `apps/docs/src/public/demo/`     |
-| `apps/docs`                | ドキュメントサイト                          | Rspress   | `docs/`                          |
 
-- Wasm ビルドは annealer と同様に `wasm-pack build --features wasm --profile wasm-release` を `packages/atque/scripts/build-wasm.mjs` から実行する。
+- Wasm ビルドは `wasm-pack build --features wasm --profile wasm-release` を `packages/atque/scripts/build-wasm.mjs` から実行する。
+- `<marathon-terminal-viewer>` はフレームワークに依存しない Web Components とし、`app/ui`（Vue）と `app/demo` の両方から同じものを使う。
 
 ### 2.6. License Policy
 
@@ -180,9 +210,10 @@ Aleph One JP がゲーム内で使うフォントに合わせ、ターミナル�
 
 ### Phase 1: 仕様抽出とプロジェクト基盤構築
 
-- [ ] annealer の設定ファイル（`Cargo.toml`, `package.json`, `pnpm-workspace.yaml`, `rstack.config.ts`, `tsconfig.rstack.json`）をベースにリポジトリを初期化する。
-- [ ] 現在の単一パッケージ構成（`src/`, `src-demo/`, `src-docs/`, `theme/`, `crates/atque-rs/`）を §2.5 の構成（`crates/*`, `packages/*`, `apps/*`）へ移行し、`AGENTS.md` の Project Structure / Commands を更新する。
-- [ ] 最新 [treellama/atque](https://codeberg.org/treellama/atque)（`ferro/`, `split.cpp`, `merge.cpp`, `MacBinaryII.cpp`, `PICTResource.cpp`, `CLUTResource.cpp`, `ResourceManager.cpp`）から WAD2 / MacBinary / リソースフォーマットの仕様を抽出し、§2.6 に従って ADR として `apps/docs/src/<lang>/guide/design/` に整理する。
+- [x] fullerene-tauri-starter をベースに、リポジトリを §2.5 の構成（`crates/*`, `app/*`）へ移行し、`AGENTS.md` と `README.md` を更新する。
+- [x] コアクレート `crates/atque` を追加し、`crates/app-core` から参照する。
+- [ ] アプリのアイコンをスターターのものから差し替える。
+- [ ] 最新 [treellama/atque](https://codeberg.org/treellama/atque)（`ferro/`, `split.cpp`, `merge.cpp`, `MacBinaryII.cpp`, `PICTResource.cpp`, `CLUTResource.cpp`, `ResourceManager.cpp`）から WAD2 / MacBinary / リソースフォーマットの仕様を抽出し、§2.6 に従って ADR として `app/docs/content/<lang>/design/` に整理する。
 
 ### Phase 2: コア & `cli` feature の実装（ラウンドトリップ検証）
 
@@ -207,7 +238,8 @@ Aleph One JP がゲーム内で使うフォントに合わせ、ターミナル�
 
 ### Phase 5: Tauri デスクトップアプリ
 
-- [ ] `apps/desktop` に Tauri アプリを構築し、`crates/atque` のコア API を直接呼び出して split / merge を GUI で実行できるようにする。
+- [ ] `crates/app-core` に split / merge の Tauri コマンドを追加し、`crates/atque` のコア API を直接呼び出す。
+- [ ] `app/ui` のサンプル画面（`MainContent.vue` と `echo_message` / `process_data` コマンド）を、split / merge の画面に置き換える。
 - [ ] `<marathon-terminal-viewer>` を組み込み、分割結果のプレビューを表示する。
 
 ## 5. 📚 Finalization Checklist
@@ -222,12 +254,12 @@ Aleph One JP がゲーム内で使うフォントに合わせ、ターミナル�
 - [x] **予約フォント名 "Source" の扱い**: 改変版として AlephJPTerminal に改名する（§3.4）。
 - [x] **Apple 拡張文字の扱い**: 日本語シナリオでは機種依存文字を使っていないため特別な対応はしない。変換できない文字はエラーとして報告する。
 - [x] **ライセンス**: 現時点では MIT。フォールバック先は暫定で GPL-2.0。ただし Atque の GPL-2.0 表記は変更漏れの可能性があるため、フォールバック時に上流の作者へ確認する（§2.6）。
-- [x] **Directory Structure**: annealer の構成を踏襲する（§2.5）。
-- [x] **Lint / Format ツール**: annealer と同じく Rslint + Prettier（`rs lint` / `rs fmt`）とする。annealer でも oxlint / oxfmt は検討のうえ不採用。Rust 側は `clippy` / `rustfmt`。
+- [x] **Directory Structure / 技術スタック**: fullerene-tauri-starter をベースとする（§2.5）。annealer 準拠の案は取りやめ。
+- [x] **Lint / Format ツール**: スターターに合わせて Oxlint + Oxfmt とする（以前の Rslint + Prettier 案から変更）。Rust 側は `clippy` / `rustfmt`。
 - [x] **既存の `crates/atque-rs/`**: 空ディレクトリのため、`crates/atque` に置き換える。
-- [x] **ADR の置き場所**: annealer に倣い `apps/docs/src/<lang>/guide/design/` に置く（`docs/` は Rspress のビルド出力先）。
-- [x] **クレート分割**: annealer と同じく単一クレート `crates/atque` + feature（`cli` / `wasm`）とする。関心の分離はモジュール境界と feature gate で担保する。
-- [x] **JS 版 CLI**: 作らない。代わりに Tauri デスクトップアプリ（`apps/desktop`）を用意する。
+- [x] **ADR の置き場所**: `app/docs/content/<lang>/design/` に置く。
+- [x] **クレート分割**: コアは単一クレート `crates/atque` + feature（`cli` / `wasm`）とし、Tauri アプリのみ `crates/app-core` に分ける。関心の分離はモジュール境界と feature gate で担保する。
+- [x] **JS 版 CLI**: 作らない。代わりに Tauri デスクトップアプリ（`crates/app-core` + `app/ui`）を用意する。
 - [x] **`auto` 判別のフォールバック先**: 正は MacJapanese。UTF-8 として不正な場合は MacJapanese でデコードし、MacRoman は明示指定時のみ。UTF-8 版シナリオの規格は将来の拡張候補とし、現時点では実装しない。
 
 ---
@@ -247,3 +279,4 @@ Aleph One JP がゲーム内で使うフォントに合わせ、ターミナル�
 - 2026-12-13: Apple 拡張文字は特別扱いせず、変換できない文字はエラーとする方針に決定
 - 2026-12-13: ターミナルテキストのフォントに源ノ等幅（Aleph One JP のサブセット）を採用
 - 2026-12-13: ターミナル用フォントを AlephJPTerminal に改名する方針を追加
+- 2026-12-30: 技術スタックとディレクトリ構成を fullerene-tauri-starter ベースに変更（Vue 3 + Carbon の UI、Oxlint + Oxfmt）。リポジトリの移行を実施
