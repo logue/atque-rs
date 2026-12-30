@@ -78,7 +78,7 @@ atque-rs/
 ├── oxc.config.ts                 # Oxlint / Oxfmt
 ├── crates/
 │   ├── atque/                    # コアクレート（crate-type = ["cdylib", "rlib"]）
-│   │   ├── Cargo.toml            # features（予定）: default = ["cli"], cli, wasm
+│   │   ├── Cargo.toml            # features: default = ["cli"], cli, wasm（予定）
 │   │   ├── src/
 │   │   │   ├── lib.rs            # コア API（FS 非依存、&[u8] in/out）
 │   │   │   ├── error.rs          # エラー型
@@ -97,8 +97,9 @@ atque-rs/
 │   │   │   │   └── clut.rs
 │   │   │   ├── wasm.rs           # （予定）#[cfg(feature = "wasm")] wasm-bindgen による同期 API
 │   │   │   └── bin/
-│   │   │       ├── atque.rs      # （予定）required-features = ["cli"]（clap）
-│   │   │       └── atque/        # （予定）CLI 専用モジュール（ファイル入出力等）
+│   │   │       └── atque/        # required-features = ["cli"]（clap）
+│   │   │           ├── main.rs   # 引数と表示
+│   │   │           └── files.rs  # ファイル入出力
 │   │   └── tests/                # 結合テスト。実データは ATQUE_TEST_DATA で指定し、同梱しない
 │   └── app-core/                 # Tauri アプリ（パッケージ名 atque-desktop）
 │       ├── capabilities/         # Tauri の権限
@@ -172,10 +173,10 @@ atque-rs/
 - **内部標準の UTF-8 化**: 分割出力されるテキストファイル（TERM、MML、STR#）および AI 翻訳パイプラインとの入出力はすべて UTF-8 に統一する（編集用の中間表現であり、バイナリへは MacJapanese に戻して書き込む）。
 - **エンコーディング指定と自動判別**:
 
-  | 操作  | オプション                                         | 挙動                                                                                                                                  |
-  | ----- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-  | Split | `--encoding <auto\|utf8\|mac-japanese\|mac-roman>` | `auto`（既定）時は UTF-8 バリデーションを行い、不正なバイト列を含む場合は MacJapanese としてデコードする。MacRoman は明示指定時のみ。 |
-  | Merge | `--target-encoding <mac-japanese\|mac-roman>`      | 既定は `mac-japanese`。既存エンジン互換の出力のみをサポートする。                                                                     |
+  | 操作  | オプション                                       | 挙動                                                                                                                                |
+  | ----- | ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
+  | Split | `--encoding <auto\|shift-jis\|mac-roman\|utf-8>` | `auto`（既定）時は UTF-8 バリデーションを行い、不正なバイト列を含む場合は Shift_JIS としてデコードする。MacRoman は明示指定時のみ。 |
+  | Merge | `--target-encoding <shift-jis\|mac-roman>`       | 既定は `atque.toml` の値、なければ `shift-jis`。既存エンジン互換の出力のみをサポートする。                                          |
 
 - **変換は既存クレートに任せる**: 日本語改造版で独自テーブルをやめて libiconv に切り替えたのと同じ考え方で、`encoding.rs` は独自の変換テーブルを持たず、エンコーディングクレートの薄いラッパーとする。
   - `encoding_rs` を採用する（Pure Rust のため Wasm でも動作。Shift_JIS と MacRoman（`macintosh`）に対応）。
@@ -240,7 +241,7 @@ Aleph One JP がゲーム内で使うフォントに合わせ、ターミナル�
 - [x] `terminal`（`term`）とテキストの変換を実装する。
 - [x] `media`（`medi`）の種類の読み取りを実装する。分割・結合ではチャンクを加工しない。
 - [x] フォルダーへの分割と、フォルダーからの結合（split / merge）をコアに実装する。
-- [ ] `atque` コマンド（CLI）を実装する。
+- [x] `atque` コマンド（CLI）を実装する。
 - [ ] 画像の変換を実装する。8 ビットの `PICT` は `clut` と組にして 8 ビット PNG、それ以外はフルカラー PNG で入出力する。元の Atque のフォルダーにある `.bmp` / `.jpg` も結合できるようにする。Cinemascope の画像（枠 307、画素 614）は番号を `atque.toml` に記録し、編集後も枠を保つ。
 - [ ] カラーテーブル（`.act`）とサウンド（`.wav`）の変換を実装する。それまでは無変換で書き出す。
 - [ ] **検証マイルストーン**: 英語版『Excalibur: Morgana's Revenge (EMR 3.0)』および『Marathon Rubicon』に対し split → 無変更 merge を実行し、複数液体（Chisel ハック）やゲーム進行が完全に維持されることを確認する。
@@ -318,3 +319,4 @@ Aleph One JP がゲーム内で使うフォントに合わせ、ターミナル�
 - 2026-12-31: `media` を実装。`medi` は読み取り専用とし、分割・結合では加工しない
 - 2026-12-31: `scenario`（split / merge）を実装。元の配置で表せない情報は `atque.toml` に記録する。分割と結合の後、M1A1 のマップと、M1A1・RubiconX の Images がバイト単位で一致し、RubiconX のマップは途中で切れたレベル名の 1 バイトを除いて内容が一致することを確認
 - 2026-12-31: 画像を PNG（8 ビットはインデックスカラー）で入出力する方針に決定
+- 2026-12-31: `atque` コマンドを実装。分割先は空のフォルダーに限り、結合先の上書きには `--force` を必要とする。値の名前は `atque.toml` に合わせて `shift-jis` とし、`mac-japanese` も受け付ける

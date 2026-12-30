@@ -18,5 +18,5 @@ Milestones and progress updates. The tasks of each phase are in `PLAN.md` §4.
 - [x] `term` と `.term.txt` の変換（2026-12-31）
 - [x] `medi` の種類の読み取り（2026-12-31。チャンクは加工しない）
 - [x] コアの split / merge（2026-12-31）
-- [ ] CLI
+- [x] CLI（2026-12-31）
 - [ ] 画像、カラーテーブル、サウンドの変換

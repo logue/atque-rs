@@ -2,6 +2,7 @@
 
 Atque-rsは、Marathon / Aleph Oneのシナリオを分割・結合するツールです。[Atque](https://codeberg.org/treellama/atque)のRust移植で、Tauri v2、Vue 3、Carbon、Rstackで構築しています。
 
+- [コマンドライン](./command-line.md)
 - [開発セットアップ](./developer-setup.md)
 - [アーキテクチャ](./architecture.mdx)
 - [設計: 分割フォルダーの構成](./design/folder-layout.md)

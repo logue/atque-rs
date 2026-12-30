@@ -6,6 +6,11 @@
   },
   {
     "type": "file",
+    "name": "command-line",
+    "label": "Command Line"
+  },
+  {
+    "type": "file",
     "name": "developer-setup",
     "label": "Developer Setup"
   },

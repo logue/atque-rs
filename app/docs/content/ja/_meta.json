@@ -6,6 +6,11 @@
   },
   {
     "type": "file",
+    "name": "command-line",
+    "label": "コマンドライン"
+  },
+  {
+    "type": "file",
     "name": "developer-setup",
     "label": "開発セットアップ"
   },
