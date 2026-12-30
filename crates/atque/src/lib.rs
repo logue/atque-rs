@@ -10,6 +10,9 @@
 mod bytes;
 mod error;
 pub mod macbinary;
+pub mod resource;
+mod tag;
 pub mod wad;
 
 pub use error::{Error, Result};
+pub use tag::Tag;

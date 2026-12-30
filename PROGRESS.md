@@ -12,6 +12,6 @@ Milestones and progress updates. The tasks of each phase are in `PLAN.md` §4.
 ## Phase 2: コア & `cli` feature の実装
 
 - [x] WAD と MacBinary の読み書き（2026-12-30）
-- [ ] リソースフォークの読み書き
+- [x] リソースフォークの読み書きと、WAD からのリソースの読み取り（2026-12-30）
 - [ ] `term`、`STR#`、`medi` の抽出・結合
 - [ ] split / merge と CLI

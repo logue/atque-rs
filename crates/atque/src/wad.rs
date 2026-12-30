@@ -3,35 +3,14 @@
 //! Chunks are kept as they are, in their order, whether Atque-rs knows them or
 //! not. See `app/docs/content/en/design/wad.md` for the format.
 
-use std::fmt;
-
 use crate::bytes::{array, size, slice};
-use crate::{Error, Result};
+use crate::{Error, Result, Tag};
 
 const HEADER_SIZE: usize = 128;
 const FILE_NAME_SIZE: usize = 64;
 const CHECKSUM_OFFSET: usize = 68;
 /// Offset of the level name in the level data of a directory entry.
 const LEVEL_NAME_OFFSET: usize = 8;
-
-/// Four-character tag of a chunk.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub struct Tag(pub [u8; 4]);
-
-impl Tag {
-    /// Map info. A directory entry without it is not a level.
-    pub const MAP_INFO: Self = Self(*b"Minf");
-    /// Liquids.
-    pub const MEDIA: Self = Self(*b"medi");
-    /// Terminals.
-    pub const TERMINAL: Self = Self(*b"term");
-}
-
-impl fmt::Debug for Tag {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "'{}'", self.0.escape_ascii())
-    }
-}
 
 /// Tagged data of a level.
 #[derive(Debug, Clone, PartialEq, Eq)]

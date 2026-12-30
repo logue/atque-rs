@@ -1,6 +1,6 @@
 # MacBinary and Resources
 
-A scenario file for Aleph One is usually a MacBinary II file: the data fork holds the WAD, and the resource fork holds pictures, sounds and text. All numbers are big-endian.
+A scenario file for Aleph One is usually a MacBinary II file: the data fork holds the WAD, and the resource fork holds pictures, sounds and text. An images file has the same resources, either in a resource fork or, as in the Windows 95 version, in a WAD. All numbers are big-endian.
 
 ## MacBinary II header (128 bytes)
 
@@ -110,4 +110,4 @@ The sample rate is a 16.16 fixed point number at offset 8.
 - Resources that have not changed keep their bytes and attributes. The original Atque drops the attributes and always writes `clut` in the Windows 95 layout.
 - References are found by the offset in the type entry, not by assuming that they follow each other.
 - The limit of 16 MiB is checked with the sizes included. The original Atque checks for 32 MiB, which the 24-bit offsets cannot address.
-- To be decided before implementing it: the text format for `STR#`. The original Atque writes it as an unknown type.
+- `STR#` is written as UTF-8 text (`.txt`) with one string per line. Line breaks and backslashes inside a string are written as `\r`, `\n` and `\\`. The original Atque writes `STR#` as an unknown type (`.bin`), so it cannot merge this text. Only the text file is UTF-8: inside the scenario, Japanese strings stay in Shift_JIS, and merging converts them back.
