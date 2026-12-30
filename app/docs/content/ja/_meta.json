@@ -15,6 +15,11 @@
     "label": "アーキテクチャ"
   },
   {
+    "type": "dir",
+    "name": "design",
+    "label": "設計"
+  },
+  {
     "type": "file",
     "name": "build-windows",
     "label": "ビルド: Windows"

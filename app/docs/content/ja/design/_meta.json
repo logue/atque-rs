@@ -1,0 +1,22 @@
+[
+  {
+    "type": "file",
+    "name": "folder-layout",
+    "label": "分割フォルダーの構成"
+  },
+  {
+    "type": "file",
+    "name": "wad",
+    "label": "WADファイル"
+  },
+  {
+    "type": "file",
+    "name": "terminals",
+    "label": "ターミナル"
+  },
+  {
+    "type": "file",
+    "name": "resources",
+    "label": "MacBinaryとリソース"
+  }
+]

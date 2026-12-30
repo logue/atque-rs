@@ -1,0 +1,22 @@
+[
+  {
+    "type": "file",
+    "name": "folder-layout",
+    "label": "Split Folder Layout"
+  },
+  {
+    "type": "file",
+    "name": "wad",
+    "label": "WAD Files"
+  },
+  {
+    "type": "file",
+    "name": "terminals",
+    "label": "Terminals"
+  },
+  {
+    "type": "file",
+    "name": "resources",
+    "label": "MacBinary and Resources"
+  }
+]

@@ -4,6 +4,10 @@ Atque-rsは、Marathon / Aleph Oneのシナリオを分割・結合するツー�
 
 - [開発セットアップ](./developer-setup.md)
 - [アーキテクチャ](./architecture.mdx)
+- [設計: 分割フォルダーの構成](./design/folder-layout.md)
+- [設計: WADファイル](./design/wad.md)
+- [設計: ターミナル](./design/terminals.md)
+- [設計: MacBinaryとリソース](./design/resources.md)
 - [ビルド: Windows](./build-windows.md)
 - [ビルド: macOS](./build-macos.md)
 - [ビルド: Linux](./build-linux.md)
