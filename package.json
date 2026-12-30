@@ -1,92 +1,71 @@
 {
-  "$schema": "https://json.schemastore.org/package.json",
-  "name": "rstack-library-starter",
-  "version": "1.4.7",
+  "name": "atque-rs",
   "private": true,
-  "description": "Rstack Library Starter Template",
-  "keywords": [],
-  "homepage": "https://github.com/logue/rstack-library-starter",
-  "bugs": {
-    "url": "https://github.com/logue/rstack-library-starter/issues"
-  },
-  "repository": {
-    "type": "git",
-    "url": "git@github.com:logue/rstack-library-starter.git"
-  },
+  "description": "Marathon / Aleph One scenario splitter and merger, written in Rust",
+  "homepage": "https://github.com/logue/atque-rs",
   "license": "MIT",
   "author": {
     "name": "Logue",
     "email": "logue@hotmail.co.jp",
     "url": "https://logue.dev/"
   },
-  "sideEffects": false,
-  "type": "module",
-  "exports": {
-    ".": {
-      "types": "./dist/index.d.ts",
-      "import": "./dist/index.es.js",
-      "default": "./dist/index.es.js"
-    },
-    "./umd": {
-      "import": "./dist/index.umd.js",
-      "default": "./dist/index.umd.js"
-    },
-    "./package.json": "./package.json"
+  "repository": {
+    "type": "git",
+    "url": "git@github.com:logue/atque-rs.git"
   },
-  "files": [
-    "dist/**/*",
-    "README.md",
-    "LICENSE"
-  ],
+  "type": "module",
   "scripts": {
-    "dev": "rs dev --open",
-    "dev:docs": "pnpm run build:demo && rs doc",
-    "lint": "run-s 'lint:*' --",
-    "lint:rslint": "rs lint . --fix",
-    "lint:prettier": "rs fmt .",
-    "test": "rs test",
-    "test:watch": "rs test --watch",
-    "clean": "rimraf dist docs src-docs/public/demo",
-    "clean:hard": "rimraf .rstack/cache .rstack/.rsdoctor demo dist docs node_modules/.tmp node_modules/.cache",
-    "build": "rs lib",
-    "build:demo": "rs build",
-    "build:docs": "run-s build:demo build:rspress",
-    "build:rspress": "rs doc build",
-    "preview": "rs preview",
-    "preview:docs": "rs doc preview",
-    "analyze": "cross-env RSDOCTOR=true rs lib",
-    "version": "auto-changelog -p && git add CHANGELOG.md",
-    "skills:install": "pnpm dlx skills@1.11.0 install --frozen-lockfile",
-    "skills:check": "pnpm dlx skills@1.11.0 check",
-    "skills:update": "pnpm dlx skills@1.11.0 update -p",
+    "dev": "pnpm --filter atque-ui dev",
+    "dev:tauri": "pnpm --filter atque-ui dev:tauri",
+    "dev:docs": "pnpm --filter atque-docs dev",
+    "clean": "rimraf app/ui/dist app/ui/.rstack app/docs/dist app/docs/.rstack .rstack/cache",
+    "build": "pnpm --filter atque-ui build",
+    "build:analyze": "pnpm --filter atque-ui build:analyze",
+    "build:mac": "pnpm run build:tauri:mac",
+    "build:tauri": "pnpm --filter atque-ui build:tauri",
+    "build:tauri:mac": "pnpm --filter atque-ui build:tauri:mac",
+    "build:tauri:linux-x64": "pnpm --filter atque-ui build:tauri:linux-docker-x64",
+    "build:tauri:linux-arm64": "pnpm --filter atque-ui build:tauri:linux-docker-arm64",
+    "build:docs": "pnpm --filter atque-docs build",
+    "package:chocolatey": "pwsh ./scripts/build-chocolatey.ps1",
+    "package:homebrew": "bash ./scripts/build-homebrew.sh",
+    "lint": "run-s lint:*",
+    "lint:annealer": "anyl --write .",
+    "lint:oxlint": "oxlint -c oxc.config.ts --fix",
+    "lint:oxfmt": "oxfmt -c oxc.config.ts",
+    "check": "oxlint -c oxc.config.ts && oxfmt -c oxc.config.ts --check",
+    "test": "run-p test:ui test:scripts",
+    "test:ui": "pnpm --filter atque-ui test",
+    "test:scripts": "node --test \"scripts/*.test.ts\"",
+    "test:watch": "pnpm --filter atque-ui test:watch",
+    "preview": "pnpm --filter atque-ui preview",
+    "preview:docs": "pnpm --filter atque-docs preview",
+    "type-check": "run-p type-check:*",
+    "type-check:ui": "pnpm --filter atque-ui type-check",
+    "type-check:scripts": "tsc -p scripts/tsconfig.json",
+    "tauri": "pnpm --filter atque-ui tauri",
+    "skills:install": "pnpm dlx skills@1.12.2 install --frozen-lockfile",
+    "skills:check": "pnpm dlx skills@1.12.2 check",
+    "skills:update": "pnpm dlx skills@1.12.2 update -p",
     "prepare": "rs hooks"
   },
-  "dependencies": {},
   "devDependencies": {
-    "@rsbuild/plugin-sass": "^2.1.1",
-    "@rsbuild/plugin-type-check": "^2.0.0",
-    "@rsdoctor/agent-cli": "^0.1.2",
-    "@rsdoctor/core": "^2.0.5",
-    "@rspress/core": "^2.2.1",
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "@tsconfig/node-lts": "^26.0.1",
     "@types/node": "^26.6.12",
-    "@types/react": "^19.3.4",
-    "@types/react-dom": "^19.3.0",
-    "cross-env": "^10.1.0",
-    "eslint-config-prettier": "^10.2.0",
-    "happy-dom": "^21.0.4",
+    "annealer": "^0.5.0",
     "npm-run-all2": "^9.1.0",
-    "prettier-plugin-yaml": "^1.5.0",
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1",
+    "oxfmt": "^0.85.0",
+    "oxlint": "^1.100.0",
+    "oxlint-tsgolint": "^7.1.2000",
     "rimraf": "^6.1.7",
     "rstack": "^0.10.3",
-    "taze": "^21.4.0",
-    "typescript": "^7.1.2"
+    "typescript": "^7.1.2",
+    "zod": "^4.6.7"
   },
-  "packageManager": "pnpm@12.31.0",
   "engines": {
-    "node": ">=22",
+    "node": ">=24",
     "pnpm": ">=12.19"
-  }
+  },
+  "packageManager": "pnpm@12.31.0"
 }

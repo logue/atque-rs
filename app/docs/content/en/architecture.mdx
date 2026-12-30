@@ -1,0 +1,100 @@
+# Architecture
+
+- `app/ui`: Vue 3 + Carbon Web Components, built with Rstack (Rsbuild)
+- `crates/atque`: core library that splits and merges scenarios (Rust, no file system access)
+- `crates/app-core`: Rust + Tauri v2
+- `docker`: Dockerfiles for reproducible builds
+- `scripts`: build and release scripts (`scripts/container` runs inside the containers)
+- `vcpkg`: C/C++ libraries to install with vcpkg, and triplets
+- `app/docs`: multilingual documentation site (Rspress)
+
+## Directory structure
+
+The main directories and files:
+
+```tree
+[project root]
+├── app
+│   ├── docs
+│   │   ├── content
+│   │   │   ├── en
+│   │   │   │   └── ...
+│   │   │   └── ja
+│   │   │       └── ...
+│   │   ├── theme
+│   │   │   └── index.tsx
+│   │   └── rstack.config.ts
+│   └── ui
+│       ├── src
+│       │   ├── components
+│       │   │   └── ...
+│       │   ├── composables
+│       │   │   └── ...
+│       │   ├── locales
+│       │   │   ├── en.yaml
+│       │   │   └── ja.yaml
+│       │   ├── plugins
+│       │   │   ├── carbon.ts
+│       │   │   └── i18n.ts
+│       │   ├── store
+│       │   │   └── ...
+│       │   ├── styles
+│       │   │   └── main.scss
+│       │   ├── types
+│       │   │   └── ...
+│       │   ├── App.vue
+│       │   └── main.ts
+│       ├── tests
+│       │   └── setup.ts
+│       └── rstack.config.ts
+├── crates
+│   ├── atque
+│   │   ├── src
+│   │   │   └── lib.rs
+│   │   └── Cargo.toml
+│   └── app-core
+│       ├── capabilities
+│       │   └── default.json
+│       ├── src
+│       │   ├── command.rs
+│       │   ├── error.rs
+│       │   ├── lib.rs
+│       │   ├── logging.rs
+│       │   └── main.rs
+│       ├── Cargo.toml
+│       └── tauri.conf.json
+├── docker
+│   └── ...
+├── scripts
+│   ├── build
+│   │   └── ...
+│   ├── container
+│   │   └── ...
+│   └── ...
+├── vcpkg
+│   ├── triplets
+│   │   └── ...
+│   └── packages.txt
+├── app.env
+├── Cargo.toml
+├── oxc.config.ts
+├── package.json
+├── pnpm-workspace.yaml
+└── rstack.config.ts
+```
+
+## Runtime flow
+
+1. The frontend calls a Tauri command through `composables/useAppCommands.ts`.
+2. The backend handles it in `crates/app-core/src/command.rs`.
+3. The result is stored in Pinia or component state and shown in the UI.
+
+## How Tauri and Rsbuild connect
+
+| Phase         | Tauri setting        | Rsbuild side                                |
+| ------------- | -------------------- | ------------------------------------------- |
+| `tauri dev`   | `build.devUrl`       | `server.port: 1420` with `strictPort: true` |
+| `tauri build` | `build.frontendDist` | default output directory, `app/ui/dist`     |
+| Debug build   | `TAURI_ENV_DEBUG`    | source maps on, minification off            |
+
+No Tauri plugin for Rsbuild is needed. See `app/ui/rstack.config.ts`.

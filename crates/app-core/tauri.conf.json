@@ -1,0 +1,64 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Atque-rs",
+  "mainBinaryName": "Atque-rs",
+  "version": "0.0.0",
+  "identifier": "dev.logue.atque-rs",
+  "build": {
+    "beforeDevCommand": "pnpm --dir app/ui dev",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "pnpm --dir app/ui build-only",
+    "frontendDist": "../../app/ui/dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "Atque-rs",
+        "width": 1280,
+        "height": 720,
+        "minWidth": 720,
+        "minHeight": 480,
+        "resizable": true,
+        "fullscreen": false,
+        "transparent": false
+      }
+    ],
+    "security": {
+      "csp": null
+    },
+    "macOSPrivateApi": false
+  },
+  "bundle": {
+    "publisher": "Logue",
+    "active": true,
+    "category": "Utility",
+    "shortDescription": "Marathon / Aleph One scenario splitter and merger",
+    "longDescription": "Split and merge Marathon / Aleph One scenarios",
+    "targets": [
+      "dmg",
+      "msi",
+      "deb",
+      "rpm",
+      "appimage"
+    ],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "macOS": {
+      "bundleName": "Atque-rs",
+      "minimumSystemVersion": "11.0"
+    },
+    "windows": {
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper"
+      },
+      "nsis": {
+        "displayLanguageSelector": true
+      }
+    }
+  }
+}

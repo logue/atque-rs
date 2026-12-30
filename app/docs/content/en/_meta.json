@@ -1,0 +1,47 @@
+[
+  {
+    "type": "file",
+    "name": "index",
+    "label": "Documentation"
+  },
+  {
+    "type": "file",
+    "name": "developer-setup",
+    "label": "Developer Setup"
+  },
+  {
+    "type": "file",
+    "name": "architecture",
+    "label": "Architecture"
+  },
+  {
+    "type": "file",
+    "name": "build-windows",
+    "label": "Build: Windows"
+  },
+  {
+    "type": "file",
+    "name": "build-macos",
+    "label": "Build: macOS"
+  },
+  {
+    "type": "file",
+    "name": "build-linux",
+    "label": "Build: Linux"
+  },
+  {
+    "type": "file",
+    "name": "build-linux-docker",
+    "label": "Build: Linux (Docker)"
+  },
+  {
+    "type": "file",
+    "name": "release-and-packaging",
+    "label": "Release and Packaging"
+  },
+  {
+    "type": "file",
+    "name": "publishing",
+    "label": "Publishing"
+  }
+]

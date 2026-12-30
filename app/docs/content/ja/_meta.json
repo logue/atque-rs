@@ -1,0 +1,47 @@
+[
+  {
+    "type": "file",
+    "name": "index",
+    "label": "ドキュメント"
+  },
+  {
+    "type": "file",
+    "name": "developer-setup",
+    "label": "開発セットアップ"
+  },
+  {
+    "type": "file",
+    "name": "architecture",
+    "label": "アーキテクチャ"
+  },
+  {
+    "type": "file",
+    "name": "build-windows",
+    "label": "ビルド: Windows"
+  },
+  {
+    "type": "file",
+    "name": "build-macos",
+    "label": "ビルド: macOS"
+  },
+  {
+    "type": "file",
+    "name": "build-linux",
+    "label": "ビルド: Linux"
+  },
+  {
+    "type": "file",
+    "name": "build-linux-docker",
+    "label": "ビルド: Linux（Docker）"
+  },
+  {
+    "type": "file",
+    "name": "release-and-packaging",
+    "label": "リリースとパッケージング"
+  },
+  {
+    "type": "file",
+    "name": "publishing",
+    "label": "公開"
+  }
+]

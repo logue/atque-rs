@@ -1,14 +1,10 @@
 # PROGRESS.md
 
-This file is where you will write down milestones and progress updates.
+Milestones and progress updates. The tasks of each phase are in `PLAN.md` §4.
 
-Example:
+## Phase 1: 仕様抽出とプロジェクト基盤構築
 
-```markdown
-## Phase 1: Setup
-
-- [x] Initialize project structure
-- [x] Install dependencies
-- [-] Configure CI/CD ← in-progress
-- [ ] Write README
-```
+- [x] fullerene-tauri-starter ベースの構成へ移行（2026-12-30）
+- [x] コアクレート `crates/atque` を追加（中身は未実装）
+- [ ] アプリのアイコンを差し替え
+- [ ] ファイルフォーマットの仕様を ADR に整理

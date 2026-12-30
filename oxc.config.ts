@@ -1,0 +1,310 @@
+import type { Oxfmtrc } from 'oxfmt';
+import type { OxlintConfig } from 'oxlint';
+
+/** Files that neither tool reads. */
+const ignorePatterns = [
+  // AI agents skill docs.
+  '**/.agent/**',
+  '**/.agents/**',
+  '**/.claude/**',
+  '**/.cursor/**',
+  '**/.windsurf/**',
+  // Build intermediate artifacts.
+  '**/.cache/**',
+  '**/.data/**',
+  '**/.mf/**',
+  '**/.nitro/**',
+  '**/.nuxt/**',
+  '**/.pnpm/**',
+  '**/.rsdoctor/**',
+  '**/.rstack/**',
+  '**/.wrangler/**',
+  // Test coverage reports.
+  '**/coverage/**',
+  '**/e2e/**',
+  '**/playwright-report/**',
+  '**/reports/**',
+  '**/test-results/**',
+  // Build artifacts.
+  '**/dist/**',
+  '**/storybook-static/**',
+  '**/target/**',
+  '**/vcpkg_installed/**',
+  // Wrangler
+  '**/worker-configuration.d.ts',
+  // Node modules
+  '**/node_modules/**'
+];
+
+/**
+ * Lint settings.
+ *
+ * @see {@link https://oxc.rs/docs/guide/usage/linter/config | Oxlint Config}
+ */
+const lint: OxlintConfig = {
+  plugins: [
+    'eslint',
+    'import',
+    'jsdoc',
+    'oxc',
+    'promise',
+    'typescript',
+    'unicorn',
+    'vitest',
+    'vue'
+  ],
+  categories: {
+    correctness: 'error'
+  },
+  options: {
+    typeAware: true
+  },
+  env: {
+    builtin: true,
+    browser: true
+  },
+  ignorePatterns: ignorePatterns,
+  rules: {
+    // typescript-eslint recommended
+    'no-array-constructor': 'error',
+    'no-unused-expressions': 'error',
+    'typescript/no-duplicate-enum-values': 'error',
+    'typescript/no-empty-object-type': 'error',
+    'typescript/no-explicit-any': 'error',
+    'typescript/no-extra-non-null-assertion': 'error',
+    'typescript/no-misused-new': 'error',
+    'typescript/no-namespace': 'error',
+    'typescript/no-non-null-asserted-optional-chain': 'error',
+    'typescript/no-require-imports': 'error',
+    'typescript/no-this-alias': 'error',
+    'typescript/no-unnecessary-type-constraint': 'error',
+    'typescript/no-unsafe-declaration-merging': 'error',
+    'typescript/no-unsafe-function-type': 'error',
+    'typescript/no-wrapper-object-types': 'error',
+    'typescript/prefer-as-const': 'error',
+    'typescript/prefer-namespace-keyword': 'error'
+  },
+  overrides: [
+    {
+      // Type checking already covers these core rules in TypeScript files.
+      files: ['**/*.ts', '**/*.tsx', '**/*.mts', '**/*.cts', '**/*.vue'],
+      rules: {
+        'constructor-super': 'off',
+        'getter-return': 'off',
+        'no-class-assign': 'off',
+        'no-const-assign': 'off',
+        'no-dupe-class-members': 'off',
+        'no-dupe-keys': 'off',
+        'no-func-assign': 'off',
+        'no-import-assign': 'off',
+        'no-new-native-nonconstructor': 'off',
+        'no-obj-calls': 'off',
+        'no-redeclare': 'off',
+        'no-setter-return': 'off',
+        'no-this-before-super': 'off',
+        'no-unreachable': 'off',
+        'no-unsafe-negation': 'off',
+        'no-var': 'error',
+        'no-with': 'off',
+        'prefer-const': 'error',
+        'prefer-rest-params': 'error',
+        'prefer-spread': 'error'
+      }
+    },
+    {
+      files: ['**/*.{vue,ts,mts,tsx}'],
+      rules: {
+        // const lines: string[] = []; style
+        'typescript/array-type': [
+          'error',
+          {
+            default: 'array'
+          }
+        ],
+        // Enable @ts-ignore etc.
+        'typescript/ban-ts-comment': 'off',
+        // Left-hand side style
+        'typescript/consistent-generic-constructors': ['error', 'type-annotation'],
+        // Fix for pinia
+        'typescript/explicit-function-return-type': 'off',
+        // Fix for import.meta.env
+        'typescript/strict-boolean-expressions': 'off',
+        // Fix for env.d.ts.
+        'typescript/triple-slash-reference': 'off',
+        // Exclude variables with leading underscores
+        'no-unused-vars': [
+          'error',
+          {
+            args: 'all',
+            argsIgnorePattern: '^_',
+            caughtErrors: 'all',
+            caughtErrorsIgnorePattern: '^_',
+            destructuredArrayIgnorePattern: '^_',
+            varsIgnorePattern: '^_',
+            ignoreRestSiblings: true
+          }
+        ],
+        // Fix for Vue setup style
+        'import/default': 'off',
+        // Fix for vite
+        'import/namespace': 'off',
+        'import/no-default-export': 'off',
+        'import/no-duplicates': 'warn',
+        'import/no-named-as-default-member': 'off',
+        'import/no-named-as-default': 'off',
+        // Using `../` to navigate back to parent directories is completely prohibited (using `./foo` at the same level is OK).
+        // Alias imports like `@/` are not relative paths, so they are not reported.
+        // Import order is handled by oxfmt `sortImports` (see `format` below).
+        'import/no-relative-parent-imports': 'error'
+      }
+    },
+    {
+      files: ['*.vue', '**/*.vue'],
+      rules: {
+        'vue/component-definition-name-casing': 'warn',
+        'vue/no-arrow-functions-in-watch': 'error',
+        'vue/no-async-in-computed-properties': 'error',
+        'vue/no-computed-properties-in-data': 'error',
+        'vue/no-deprecated-data-object-declaration': 'error',
+        'vue/no-deprecated-delete-set': 'error',
+        'vue/no-deprecated-destroyed-lifecycle': 'error',
+        'vue/no-deprecated-events-api': 'error',
+        'vue/no-deprecated-model-definition': 'error',
+        'vue/no-deprecated-props-default-this': 'error',
+        'vue/no-deprecated-vue-config-keycodes': 'error',
+        'vue/no-dupe-keys': 'error',
+        'vue/no-export-in-script-setup': 'error',
+        'vue/no-expose-after-await': 'error',
+        'vue/no-lifecycle-after-await': 'error',
+        'vue/no-multiple-slot-args': 'warn',
+        'vue/no-required-prop-with-default': 'warn',
+        'vue/no-reserved-component-names': 'error',
+        'vue/no-reserved-keys': 'error',
+        'vue/no-reserved-props': 'error',
+        'vue/no-shared-component-data': 'error',
+        'vue/no-side-effects-in-computed-properties': 'error',
+        'vue/no-watch-after-await': 'error',
+        'vue/prefer-import-from-vue': 'error',
+        'vue/prop-name-casing': 'warn',
+        'vue/require-default-prop': 'warn',
+        'vue/require-prop-type-constructor': 'error',
+        'vue/require-prop-types': 'warn',
+        'vue/require-render-return': 'error',
+        'vue/require-slots-as-functions': 'error',
+        'vue/return-in-computed-property': 'error',
+        'vue/return-in-emits-validator': 'error',
+        'vue/valid-define-emits': 'error',
+        'vue/valid-define-options': 'error',
+        'vue/valid-define-props': 'error',
+        'vue/valid-next-tick': 'error',
+        // defineProps / defineEmits only support type-based declarations (Prohibit runtime declaration style)
+        'vue/define-emits-declaration': ['error', 'type-based'],
+        'vue/define-props-declaration': ['error', 'type-based']
+      }
+    },
+    {
+      files: ['**/__tests__/*'],
+      rules: {
+        'vitest/expect-expect': 'error',
+        'vitest/no-commented-out-tests': 'error',
+        'vitest/no-conditional-expect': 'error',
+        'vitest/no-disabled-tests': 'warn',
+        'vitest/no-focused-tests': 'error',
+        'vitest/no-identical-title': 'error',
+        'vitest/no-import-node-test': 'error',
+        'vitest/no-interpolation-in-snapshots': 'error',
+        'vitest/no-mocks-import': 'error',
+        'vitest/no-standalone-expect': 'error',
+        'vitest/no-unneeded-async-expect-function': 'error',
+        'vitest/prefer-called-exactly-once-with': 'error',
+        'vitest/require-local-test-context-for-concurrent-snapshots': 'error',
+        'vitest/valid-describe-callback': 'error',
+        'vitest/valid-expect-in-promise': 'error',
+        'vitest/valid-expect': 'error',
+        'vitest/valid-title': 'error',
+        // Test files intentionally import from parent directories (the component under test).
+        'import/no-relative-parent-imports': 'off'
+      }
+    }
+  ]
+};
+
+/**
+ * Format settings.
+ *
+ * @see {@link https://oxc.rs/docs/guide/usage/formatter/config | Oxfmt Config}
+ */
+const format: Oxfmtrc = {
+  ignorePatterns: [
+    ...ignorePatterns,
+    // Generated files (lock files, and configs rewritten by scripts/sync-env-config.mjs).
+    'pnpm-lock.yaml',
+    'Cargo.lock',
+    'crates/app-core/tauri.conf.json',
+    'crates/app-core/gen/**'
+  ],
+  printWidth: 100,
+  tabWidth: 2,
+  useTabs: false,
+  semi: true,
+  singleQuote: true,
+  trailingComma: 'none',
+  bracketSpacing: true,
+  bracketSameLine: false,
+  arrowParens: 'avoid',
+  endOfLine: 'lf',
+  sortPackageJson: true,
+  sortImports: {
+    newlinesBetween: true,
+    internalPattern: ['@/'],
+    customGroups: [
+      {
+        groupName: 'framework',
+        elementNamePattern: [
+          'vue',
+          'vue-router',
+          'vue-i18n',
+          'pinia',
+          'pinia-*',
+          '@vue/**',
+          '@rsbuild/**',
+          '@rsdoctor/**',
+          '@rslint/**',
+          '@rslib/*',
+          '@rspack/**',
+          '@rstest/**',
+          'rstack',
+          'rstack/**'
+        ]
+      }
+    ],
+    groups: [
+      'side_effect_style',
+      'builtin',
+      'framework',
+      'external',
+      'internal',
+      ['parent', 'sibling', 'index'],
+      'type',
+      'unknown'
+    ]
+  }
+};
+
+/**
+ * Picks the settings for the tool that loads this file.
+ *
+ * Neither tool finds this file by itself, so pass it with `-c oxc.config.ts`.
+ *
+ * @returns Settings of the running tool.
+ * @throws If the file is loaded by anything other than oxlint or oxfmt.
+ */
+const resolveConfig = (): Oxfmtrc | OxlintConfig => {
+  const command = process.argv[1] ?? '';
+
+  if (/oxfmt[^\\/]*$/.test(command)) return format;
+  if (/oxlint[^\\/]*$/.test(command)) return lint;
+  throw new Error(`oxc.config.ts supports only oxlint and oxfmt, not "${command}".`);
+};
+
+export default resolveConfig();
