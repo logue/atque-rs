@@ -8,3 +8,10 @@ Milestones and progress updates. The tasks of each phase are in `PLAN.md` §4.
 - [x] コアクレート `crates/atque` を追加（中身は未実装）
 - [ ] アプリのアイコンを差し替え
 - [x] ファイルフォーマットの仕様を `app/docs/content/<lang>/design/` に整理し、実データで照合（2026-12-30）
+
+## Phase 2: コア & `cli` feature の実装
+
+- [x] WAD と MacBinary の読み書き（2026-12-30）
+- [ ] リソースフォークの読み書き
+- [ ] `term`、`STR#`、`medi` の抽出・結合
+- [ ] split / merge と CLI

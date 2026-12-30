@@ -81,9 +81,10 @@ atque-rs/
 │   │   ├── Cargo.toml            # features（予定）: default = ["cli"], cli, wasm
 │   │   ├── src/
 │   │   │   ├── lib.rs            # コア API（FS 非依存、&[u8] in/out）
-│   │   │   ├── error.rs          # （予定）
-│   │   │   ├── wad/              # （予定）WAD2 パーサー / シリアライザ
-│   │   │   ├── macbinary/        # （予定）MacBinary II
+│   │   │   ├── error.rs          # エラー型
+│   │   │   ├── bytes.rs          # 範囲検査付きの読み取り（内部用）
+│   │   │   ├── wad.rs            # WAD2 パーサー / シリアライザ
+│   │   │   ├── macbinary.rs      # MacBinary II
 │   │   │   ├── encoding/         # （予定）UTF-8 / MacJapanese / MacRoman
 │   │   │   ├── resources/        # （予定）
 │   │   │   │   ├── term.rs
@@ -95,7 +96,7 @@ atque-rs/
 │   │   │   └── bin/
 │   │   │       ├── atque.rs      # （予定）required-features = ["cli"]（clap）
 │   │   │       └── atque/        # （予定）CLI 専用モジュール（ファイル入出力等）
-│   │   └── tests/                # （予定）ラウンドトリップ等の結合テスト + fixtures/
+│   │   └── tests/                # 結合テスト。実データは ATQUE_TEST_DATA で指定し、同梱しない
 │   └── app-core/                 # Tauri アプリ（パッケージ名 atque-desktop）
 │       ├── capabilities/         # Tauri の権限
 │       ├── icons/
@@ -153,7 +154,7 @@ atque-rs/
 
 ## 3. ✅ Decision（Core Technical Specifications）
 
-### 3.1. バイナリ解析と非破壊ラウンドトリップ（`wad/` & `resources/media.rs`）
+### 3.1. バイナリ解析と非破壊ラウンドトリップ（`wad.rs` & `resources/media.rs`）
 
 - **リファレンス準拠**: [treellama/atque](https://codeberg.org/treellama/atque) の `ferro/` ディレクトリおよび `split.cpp` / `merge.cpp` が扱うバイナリレイアウトを互換性の基準とする（コードではなく仕様として参照する。§2.6）。
 - **複数液体の保護**:
@@ -221,7 +222,8 @@ Aleph One JP がゲーム内で使うフォントに合わせ、ターミナル�
 
 ### Phase 2: コア & `cli` feature の実装（ラウンドトリップ検証）
 
-- [ ] `wad` および `macbinary` パーサー・シリアライザを実装する。
+- [x] `wad` および `macbinary` パーサー・シリアライザを実装する。
+- [ ] リソースフォークのパーサー・シリアライザを実装する。
 - [ ] `term`, `str_list`, `media` の抽出・結合ロジックを実装する。
 - [ ] **検証マイルストーン**: 英語版『Excalibur: Morgana's Revenge (EMR 3.0)』および『Marathon Rubicon』に対し split → 無変更 merge を実行し、複数液体（Chisel ハック）やゲーム進行が完全に維持されることを確認する。
 
@@ -288,3 +290,4 @@ Aleph One JP がゲーム内で使うフォントに合わせ、ターミナル�
 - 2026-12-13: ターミナル用フォントを AlephJPTerminal に改名する方針を追加
 - 2026-12-30: 技術スタックとディレクトリ構成を fullerene-tauri-starter ベースに変更（Vue 3 + Carbon の UI、Oxlint + Oxfmt）。リポジトリの移行を実施
 - 2026-12-30: ファイルフォーマットの仕様を `app/docs/content/<lang>/design/` に整理。上流が GPL-2.0-or-later であることを確認し、`encoding_rs` を採用
+- 2026-12-30: `wad` と `macbinary` を実装。日本語版の M1A1 と RubiconX の WAD 6 ファイルが、読み書き後もバイト単位で一致することを確認

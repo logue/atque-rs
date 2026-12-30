@@ -13,3 +13,7 @@ keywords = ["marathon", "aleph-one", "wad", "macbinary"]
 
 [lib]
 crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+crc32fast = "1.5"
+thiserror = "2.0"

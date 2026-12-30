@@ -4,4 +4,12 @@
 //! bytes out) and never touches the file system, so that the same code runs in
 //! the Tauri app, in the native CLI and in WebAssembly.
 //!
-//! The binary formats and the design are described in `PLAN.md`.
+//! The formats are described in `app/docs/content/en/design/`, the design in
+//! `PLAN.md`.
+
+mod bytes;
+mod error;
+pub mod macbinary;
+pub mod wad;
+
+pub use error::{Error, Result};
