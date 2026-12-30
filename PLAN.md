@@ -85,13 +85,13 @@ atque-rs/
 │   │   │   ├── bytes.rs          # 範囲検査付きの読み取り（内部用）
 │   │   │   ├── wad.rs            # WAD2 パーサー / シリアライザ
 │   │   │   ├── macbinary.rs      # MacBinary II
+│   │   │   ├── media.rs          # `medi` の種類の読み取り（書き換えはしない）
 │   │   │   ├── resource.rs       # リソースフォークと WAD 内のリソース
 │   │   │   ├── str_list.rs       # `STR#` ⇄ UTF-8 テキスト
 │   │   │   ├── terminal.rs       # `term` ⇄ `.term.txt`（terminal/ に書式と行数計算）
 │   │   │   ├── tag.rs            # 4 文字のタグ（内部用）
 │   │   │   ├── encoding.rs       # Shift_JIS / MacRoman ⇄ UTF-8
 │   │   │   ├── resources/        # （予定）
-│   │   │   │   ├── media.rs      # medi チャンク（Chisel ハック保護）
 │   │   │   │   ├── pict.rs       # QuickDraw オペコードデコーダ
 │   │   │   │   └── clut.rs
 │   │   │   ├── wasm.rs           # （予定）#[cfg(feature = "wasm")] wasm-bindgen による同期 API
@@ -156,7 +156,7 @@ atque-rs/
 
 ## 3. ✅ Decision（Core Technical Specifications）
 
-### 3.1. バイナリ解析と非破壊ラウンドトリップ（`wad.rs` & `resources/media.rs`）
+### 3.1. バイナリ解析と非破壊ラウンドトリップ（`wad.rs` & `media.rs`）
 
 - **リファレンス準拠**: [treellama/atque](https://codeberg.org/treellama/atque) の `ferro/` ディレクトリおよび `split.cpp` / `merge.cpp` が扱うバイナリレイアウトを互換性の基準とする（コードではなく仕様として参照する。§2.6）。
 - **複数液体の保護**:
@@ -237,7 +237,8 @@ Aleph One JP がゲーム内で使うフォントに合わせ、ターミナル�
 - [x] リソースフォークのパーサー・シリアライザと、WAD からのリソースの読み取りを実装する。
 - [x] `str_list`（`STR#`）と UTF-8 テキストの変換を実装する。
 - [x] `terminal`（`term`）とテキストの変換を実装する。
-- [ ] `media` の抽出・結合ロジックを実装する。
+- [x] `media`（`medi`）の種類の読み取りを実装する。分割・結合ではチャンクを加工しない。
+- [ ] フォルダーへの分割と、フォルダーからの結合（split / merge）を実装する。
 - [ ] **検証マイルストーン**: 英語版『Excalibur: Morgana's Revenge (EMR 3.0)』および『Marathon Rubicon』に対し split → 無変更 merge を実行し、複数液体（Chisel ハック）やゲーム進行が完全に維持されることを確認する。
 
 ### Phase 3: 日本語エンコーディング & AI 翻訳パイプライン統合
@@ -310,3 +311,4 @@ Aleph One JP がゲーム内で使うフォントに合わせ、ターミナル�
 - 2026-12-31: ターミナルの行数を、1 バイト 7 ピクセルではなくゲームのフォントの幅（半角 8、全角 12 ピクセル）で数える方針に変更
 - 2026-12-31: `str_list` を実装。変換できない `STR#` は、分割時に `.bin` のまま書き出して知らせる
 - 2026-12-31: `terminal` を実装。1 人プレイでは Aleph One が行数を計算し直し、保存値はネットワークプレイでだけ使うことを確認
+- 2026-12-31: `media` を実装。`medi` は読み取り専用とし、分割・結合では加工しない

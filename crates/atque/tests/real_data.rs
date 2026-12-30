@@ -12,6 +12,7 @@ use std::path::{Path, PathBuf};
 
 use atque::encoding::TextEncoding;
 use atque::macbinary::MacBinary;
+use atque::media::liquid_types;
 use atque::resource::{Resource, ResourceFork, from_wad};
 use atque::wad::{WadFile, has_valid_checksum};
 use atque::{Error, Tag};
@@ -231,5 +232,35 @@ fn real_terminals_survive_conversion() {
             "{}: {levels} levels with terminals, {rebuilt_same} identical without the original",
             path.display()
         );
+    }
+}
+
+#[test]
+#[ignore = "needs ATQUE_TEST_DATA"]
+fn real_liquids_survive_reading_and_writing() {
+    for path in find(&["sceA"]) {
+        let bytes = fs::read(&path).unwrap();
+        let container = MacBinary::parse(&bytes).unwrap();
+        let data = container.map_or(bytes, |container| container.data_fork);
+        let wad = WadFile::parse(&data).unwrap();
+        let copy = WadFile::parse(&wad.to_bytes().unwrap()).unwrap();
+        for (level, copy) in wad.levels.iter().zip(&copy.levels) {
+            let Some(chunk) = level.chunk(Tag::MEDIA) else {
+                continue;
+            };
+            assert_eq!(copy.chunk(Tag::MEDIA), Some(chunk));
+            let mut types = liquid_types(chunk).unwrap();
+            types.sort();
+            types.dedup();
+            if types.len() > 1 {
+                let names: Vec<_> = types.iter().map(ToString::to_string).collect();
+                println!(
+                    "{}, level {}: {}",
+                    path.display(),
+                    level.index,
+                    names.join(" and ")
+                );
+            }
+        }
     }
 }
