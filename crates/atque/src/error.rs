@@ -43,6 +43,26 @@ pub enum Error {
         /// Column of the character, counted in characters from 1.
         column: usize,
     },
+
+    /// A string is longer than its length field allows.
+    #[error("the string in line {line} has {length} bytes, but the limit is {limit}")]
+    StringTooLong {
+        /// Line of the string, counted from 1.
+        line: usize,
+        /// Length of the string in the encoding of the scenario, in bytes.
+        length: usize,
+        /// Longest length allowed, in bytes.
+        limit: usize,
+    },
+
+    /// A backslash in a text file does not start a known escape.
+    #[error("unknown escape in line {line}, column {column}; write a backslash as \\\\")]
+    InvalidEscape {
+        /// Line of the backslash, counted from 1.
+        line: usize,
+        /// Column of the backslash, counted in characters from 1.
+        column: usize,
+    },
 }
 
 /// Result of the functions of this crate.

@@ -86,11 +86,11 @@ atque-rs/
 │   │   │   ├── wad.rs            # WAD2 パーサー / シリアライザ
 │   │   │   ├── macbinary.rs      # MacBinary II
 │   │   │   ├── resource.rs       # リソースフォークと WAD 内のリソース
+│   │   │   ├── str_list.rs       # `STR#` ⇄ UTF-8 テキスト
 │   │   │   ├── tag.rs            # 4 文字のタグ（内部用）
 │   │   │   ├── encoding.rs       # Shift_JIS / MacRoman ⇄ UTF-8
 │   │   │   ├── resources/        # （予定）
 │   │   │   │   ├── term.rs
-│   │   │   │   ├── str_list.rs
 │   │   │   │   ├── media.rs      # medi チャンク（Chisel ハック保護）
 │   │   │   │   ├── pict.rs       # QuickDraw オペコードデコーダ
 │   │   │   │   └── clut.rs
@@ -235,7 +235,8 @@ Aleph One JP がゲーム内で使うフォントに合わせ、ターミナル�
 
 - [x] `wad` および `macbinary` パーサー・シリアライザを実装する。
 - [x] リソースフォークのパーサー・シリアライザと、WAD からのリソースの読み取りを実装する。
-- [ ] `term`, `str_list`, `media` の抽出・結合ロジックを実装する。
+- [x] `str_list`（`STR#`）と UTF-8 テキストの変換を実装する。
+- [ ] `term`, `media` の抽出・結合ロジックを実装する。
 - [ ] **検証マイルストーン**: 英語版『Excalibur: Morgana's Revenge (EMR 3.0)』および『Marathon Rubicon』に対し split → 無変更 merge を実行し、複数液体（Chisel ハック）やゲーム進行が完全に維持されることを確認する。
 
 ### Phase 3: 日本語エンコーディング & AI 翻訳パイプライン統合
@@ -306,3 +307,4 @@ Aleph One JP がゲーム内で使うフォントに合わせ、ターミナル�
 - 2026-12-31: `STR#` を UTF-8 テキストで書き出すことに決定。Aleph One JP 本体の UTF-8 移行に備えた検討事項を追加
 - 2026-12-31: `encoding` を実装。ターミナルの影文字・袋文字は `finf` リソースの基準スタイルによる可能性が高いことを確認
 - 2026-12-31: ターミナルの行数を、1 バイト 7 ピクセルではなくゲームのフォントの幅（半角 8、全角 12 ピクセル）で数える方針に変更
+- 2026-12-31: `str_list` を実装。変換できない `STR#` は、分割時に `.bin` のまま書き出して知らせる

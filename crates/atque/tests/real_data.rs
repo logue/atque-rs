@@ -13,6 +13,7 @@ use std::path::{Path, PathBuf};
 use atque::encoding::TextEncoding;
 use atque::macbinary::MacBinary;
 use atque::resource::{Resource, ResourceFork, from_wad};
+use atque::str_list;
 use atque::wad::{WadFile, has_valid_checksum};
 use atque::{Error, Tag};
 
@@ -131,19 +132,6 @@ fn terminal_texts(chunk: &[u8]) -> Vec<Vec<u8>> {
     texts
 }
 
-/// Reads the strings of a `STR#` resource.
-fn list_strings(data: &[u8]) -> Vec<Vec<u8>> {
-    let count = u16::from_be_bytes([data[0], data[1]]);
-    let mut rest = &data[2..];
-    (0..count)
-        .map(|_| {
-            let (string, after) = rest[1..].split_at(usize::from(rest[0]));
-            rest = after;
-            string.to_vec()
-        })
-        .collect()
-}
-
 #[test]
 #[ignore = "needs ATQUE_TEST_DATA"]
 fn real_texts_survive_conversion() {
@@ -159,6 +147,7 @@ fn real_texts_survive_conversion() {
             Err(error) => panic!("{}: {error}", path.display()),
         };
         let mut texts = Vec::new();
+        let mut lists = Vec::new();
         if let Ok(wad) = WadFile::parse(&data) {
             for level in &wad.levels {
                 if let Some(chunk) = level.chunk(Tag::TERMINAL) {
@@ -169,7 +158,7 @@ fn real_texts_survive_conversion() {
         }
         for resource in resources {
             match &resource.kind.0 {
-                b"STR#" => texts.extend(list_strings(&resource.data)),
+                b"STR#" => lists.push((resource.id, resource.data)),
                 b"TEXT" | b"text" | b"term" => texts.push(resource.data),
                 _ => {}
             }
@@ -184,10 +173,17 @@ fn real_texts_survive_conversion() {
                 Err(error) => failures.push(format!("text {index}: {error}")),
             }
         }
+        for (id, data) in &lists {
+            match str_list::to_text(data, encoding) {
+                Ok(text) => assert_eq!(str_list::from_text(&text, encoding).as_ref(), Ok(data)),
+                Err(error) => failures.push(format!("STR# {id}: {error}")),
+            }
+        }
         println!(
-            "{}: {} texts in {encoding}, {} failed",
+            "{}: {} texts and {} string lists in {encoding}, {} failed",
             path.display(),
             texts.len(),
+            lists.len(),
             failures.len()
         );
         if path
