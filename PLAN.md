@@ -87,7 +87,7 @@ atque-rs/
 │   │   │   ├── macbinary.rs      # MacBinary II
 │   │   │   ├── resource.rs       # リソースフォークと WAD 内のリソース
 │   │   │   ├── tag.rs            # 4 文字のタグ（内部用）
-│   │   │   ├── encoding/         # （予定）UTF-8 / MacJapanese / MacRoman
+│   │   │   ├── encoding.rs       # Shift_JIS / MacRoman ⇄ UTF-8
 │   │   │   ├── resources/        # （予定）
 │   │   │   │   ├── term.rs
 │   │   │   │   ├── str_list.rs
@@ -165,7 +165,7 @@ atque-rs/
   - 2026-12-30 の確認で、実データの `texture` はすべて `0xFFFF` で、Aleph One が実行時に種類から決めていることが分かった。当初の「`texture`（`shape_descriptor`）を保護すればよい」という理解は誤り。
 - **未知チャンクの保持**: コアが明示的にテキスト・画像変換を行わないマップジオメトリチャンク（PNTS, LINS, POLY, EPNT 等）は、生のバイトスライスとしてそのまま再結合する。
 
-### 3.2. 文字コード戦略（`encoding/`）
+### 3.2. 文字コード戦略（`encoding.rs`）
 
 - **正規エンコーディングは MacJapanese**: シナリオバイナリ（WAD / リソース）内のテキストの正は MacJapanese とする。
 - **内部標準の UTF-8 化**: 分割出力されるテキストファイル（TERM、MML、STR#）および AI 翻訳パイプラインとの入出力はすべて UTF-8 に統一する（編集用の中間表現であり、バイナリへは MacJapanese に戻して書き込む）。
@@ -176,12 +176,15 @@ atque-rs/
   | Split | `--encoding <auto\|utf8\|mac-japanese\|mac-roman>` | `auto`（既定）時は UTF-8 バリデーションを行い、不正なバイト列を含む場合は MacJapanese としてデコードする。MacRoman は明示指定時のみ。 |
   | Merge | `--target-encoding <mac-japanese\|mac-roman>`      | 既定は `mac-japanese`。既存エンジン互換の出力のみをサポートする。                                                                     |
 
-- **変換は既存クレートに任せる**: 日本語改造版で独自テーブルをやめて libiconv に切り替えたのと同じ考え方で、`encoding/` は独自の変換テーブルを持たず、エンコーディングクレートの薄いラッパーとする。
+- **変換は既存クレートに任せる**: 日本語改造版で独自テーブルをやめて libiconv に切り替えたのと同じ考え方で、`encoding.rs` は独自の変換テーブルを持たず、エンコーディングクレートの薄いラッパーとする。
   - `encoding_rs` を採用する（Pure Rust のため Wasm でも動作。Shift_JIS と MacRoman（`macintosh`）に対応）。
   - **選定条件**: Pure Rust であること（C ライブラリに依存すると `wasm` feature でビルドできない）、ライセンスが MIT と両立すること。GPL 系であれば別のクレートに変更する。
   - `encoding_rs` のライセンスは「(Apache-2.0 OR MIT) AND BSD-3-Clause」で、MIT と両立する。
   - `encoding_rs` の Shift_JIS は WHATWG 仕様（Windows-31J 相当）で、NEC・IBM の拡張文字を含む。当初は「機種依存文字は使われていない」と想定していたが、RubiconX 日本語版は、文字化けの演出に `㍻` や `㌘` などを使っている。Windows の Shift_JIS（CP932）の範囲には収まるが、JIS X 0208 には含まれない。
   - 日本語版の M1A1 と RubiconX のターミナル計 406 件で、デコードして再エンコードした結果が元のバイト列とすべて一致することを確認した（2026-12-30）。RubiconX 日本語版の 2019 年版は、Atque の日本語改造版（Atque-JP）で分割・結合されたもの。MacJapanese 固有の Apple 拡張文字への特別な対応はしない。
+  - Apple の Shift_JIS 固有の 1 バイト文字（`0x80`、`0xA0`、`0xFD`〜`0xFF`）は、M1A1 日本語版のゲーム本体（`Marathon.appl`）の `STR#` に 2 か所ある（`™` と `…`）。シナリオのファイルにはないため、エラーのままとする。
+  - 自動判別は、シナリオ内のすべてのテキストをまとめて行う。半角カナの「ﾃｽ」のように、短い Shift_JIS のテキストは UTF-8 としても正しいことがあるため。
+  - 同じ JIS の文字が macOS と Windows で異なる Unicode になるもの（`〜` と `～`、`—` と `―` など 6 組）は、結合時にどちらも受け付ける。macOS の日本語入力は Windows と異なる側を出力するため。
   - 変換できない文字が現れた場合は、黙って置き換えずにエラーとして報告する（Merge 時に文字化けしたバイナリを出力しないため）。
 - **UTF-8 出力は将来の拡張**: Aleph One JP 本体の UTF-8 への移行が検討されているが、現時点では実装しない。`--target-encoding` に値を追加するだけで対応できるよう、エンコーダは差し替え可能な設計にしておく。移行時には、次の点を本体側と合わせて決める。
   - `STR#` の 1 文字列は最大 255 バイトのため、全角文字は Shift_JIS の 127 文字から UTF-8 では 85 文字に減る。
@@ -235,7 +238,7 @@ Aleph One JP がゲーム内で使うフォントに合わせ、ターミナル�
 ### Phase 3: 日本語エンコーディング & AI 翻訳パイプライン統合
 
 - [x] エンコーディングクレートを選定する（`encoding_rs`）。
-- [ ] MacJapanese / MacRoman ⇄ UTF-8 変換を実装する。
+- [x] MacJapanese / MacRoman ⇄ UTF-8 変換を実装する。
 - [ ] EMR 3.0 等の実データで、テキストが MacJapanese の範囲に収まり、変換できない文字が出ないことを確認する。
 - [ ] ターミナル制御タグ（`$B`, `$I`, `$C0`〜`$C7`, `#PICT` 等）の整合性検証バリデータを実装する。
 - [ ] EMR 3.0 シナリオテキストの UTF-8 抽出と、AI 翻訳ワークフローでの実機テストを行う。
@@ -298,3 +301,4 @@ Aleph One JP がゲーム内で使うフォントに合わせ、ターミナル�
 - 2026-12-30: `wad` と `macbinary` を実装。日本語版の M1A1 と RubiconX の WAD 6 ファイルが、読み書き後もバイト単位で一致することを確認
 - 2026-12-30: `resource` を実装。Images ファイルは、リソースフォークと WAD（Windows 95 形式）のどちらでも同じリソースとして読める
 - 2026-12-31: `STR#` を UTF-8 テキストで書き出すことに決定。Aleph One JP 本体の UTF-8 移行に備えた検討事項を追加
+- 2026-12-31: `encoding` を実装。ターミナルの影文字・袋文字は `finf` リソースの基準スタイルによる可能性が高いことを確認

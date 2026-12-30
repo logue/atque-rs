@@ -8,6 +8,7 @@
 //! `PLAN.md`.
 
 mod bytes;
+pub mod encoding;
 mod error;
 pub mod macbinary;
 pub mod resource;

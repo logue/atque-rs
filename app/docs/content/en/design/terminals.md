@@ -55,6 +55,10 @@ Lines in the text end with CR (`0x0D`).
 
 Each group starts with the plain style and color 0.
 
+Aleph One ignores the other style bits. QuickDraw also has outline (`0x08`) and shadow (`0x10`), but the text format has no codes for them, and they do not occur in the Japanese M1A1 and RubiconX.
+
+The base style of all terminals comes from the game instead. In Marathon.appl, the `finf` resource 128 lists 7 fonts, each with a font ID, a QuickDraw style and a size. The fifth is the font of terminal text (12 points, plain) and the sixth that of its titles (14 points, bold).
+
 ## Text format
 
 A split writes one `.term.txt` file per level:
@@ -81,5 +85,7 @@ $BBold$b, $C2color 2$C0
 - Positions and lengths count bytes in the game's encoding, so they are calculated after converting from UTF-8.
 - The second byte of a Shift_JIS character is `0x40` or higher. It can never be mistaken for `#`, `$`, `;`, CR or NUL, so the codes can be found in the bytes.
 - Japanese text is converted with the Shift_JIS of `encoding_rs`, which is the variant used by Windows. Besides JIS X 0208, it includes the NEC and IBM characters. The Japanese Marathon RubiconX has a few of them, such as `㍻`, in its deliberately garbled text. All 406 terminals of the Japanese M1A1 and RubiconX come back as the same bytes.
+- A few characters have two common Unicode forms, such as the wave dash `〜` that macOS types and the `～` of Windows. Merging accepts both.
+- A split must report style bits other than bold, italic and underline, because editing the text would lose them.
 - Aleph One uses the stored number of lines for scrolling and does not recalculate it for Marathon 2 and Infinity maps. The original Atque counts 7 pixels for an ASCII character and does not support Japanese. Atque-rs counts 7 pixels for each byte, so 14 for a full-width character. This matches 95% of the Japanese groups in RubiconX and 90% in M1A1. Where lines may break in Japanese text is still to be checked against Aleph One.
 - A split does not write the lines per page, unknown flags or the original number of lines, so merging the text cannot restore the same bytes. The original `term` chunk is therefore kept in the `.sceA` file and used when the text has not changed. Otherwise the chunk is built from the text.

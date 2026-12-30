@@ -10,9 +10,11 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use atque::encoding::TextEncoding;
 use atque::macbinary::MacBinary;
 use atque::resource::{Resource, ResourceFork, from_wad};
 use atque::wad::{WadFile, has_valid_checksum};
+use atque::{Error, Tag};
 
 fn collect(folder: &Path, extensions: &[&str], files: &mut Vec<PathBuf>) {
     for entry in fs::read_dir(folder).unwrap() {
@@ -102,5 +104,101 @@ fn real_resource_forks_survive_reading_and_writing() {
             compare(&written, &container.resource_fork),
             summary(&fork.resources)
         );
+    }
+}
+
+/// Reads the texts of all terminals in a `term` chunk.
+fn terminal_texts(chunk: &[u8]) -> Vec<Vec<u8>> {
+    let mut texts = Vec::new();
+    let mut rest = chunk;
+    while !rest.is_empty() {
+        let field = |at: usize| usize::from(u16::from_be_bytes([rest[at], rest[at + 1]]));
+        let (terminal, after) = rest.split_at(field(0));
+        let mut text = terminal[10 + 12 * field(6) + 6 * field(8)..].to_vec();
+        if field(2) & 1 != 0 {
+            let (blocks, end) = text.as_chunks_mut::<4>();
+            for block in blocks {
+                block[2] ^= 0xFE;
+                block[3] ^= 0xED;
+            }
+            for byte in end {
+                *byte ^= 0xFE;
+            }
+        }
+        texts.push(text);
+        rest = after;
+    }
+    texts
+}
+
+/// Reads the strings of a `STR#` resource.
+fn list_strings(data: &[u8]) -> Vec<Vec<u8>> {
+    let count = u16::from_be_bytes([data[0], data[1]]);
+    let mut rest = &data[2..];
+    (0..count)
+        .map(|_| {
+            let (string, after) = rest[1..].split_at(usize::from(rest[0]));
+            rest = after;
+            string.to_vec()
+        })
+        .collect()
+}
+
+#[test]
+#[ignore = "needs ATQUE_TEST_DATA"]
+fn real_texts_survive_conversion() {
+    for path in find(&["sceA", "imgA", "appl"]) {
+        let bytes = fs::read(&path).unwrap();
+        let container = MacBinary::parse(&bytes).unwrap();
+        let (data, fork) = container.map_or((bytes, Vec::new()), |container| {
+            (container.data_fork, container.resource_fork)
+        });
+        let mut resources = match ResourceFork::parse(&fork) {
+            Ok(fork) => fork.resources,
+            Err(Error::OutOfBounds(_)) if fork.is_empty() => Vec::new(),
+            Err(error) => panic!("{}: {error}", path.display()),
+        };
+        let mut texts = Vec::new();
+        if let Ok(wad) = WadFile::parse(&data) {
+            for level in &wad.levels {
+                if let Some(chunk) = level.chunk(Tag::TERMINAL) {
+                    texts.extend(terminal_texts(chunk));
+                }
+            }
+            resources.extend(from_wad(&wad));
+        }
+        for resource in resources {
+            match &resource.kind.0 {
+                b"STR#" => texts.extend(list_strings(&resource.data)),
+                b"TEXT" | b"text" | b"term" => texts.push(resource.data),
+                _ => {}
+            }
+        }
+
+        let encoding = TextEncoding::detect(texts.iter().map(Vec::as_slice));
+        let mut failures = Vec::new();
+        for (index, text) in texts.iter().enumerate() {
+            match encoding.decode(text) {
+                Ok(string) if encoding.encode(&string).as_ref() == Ok(text) => {}
+                Ok(_) => failures.push(format!("text {index}: different bytes")),
+                Err(error) => failures.push(format!("text {index}: {error}")),
+            }
+        }
+        println!(
+            "{}: {} texts in {encoding}, {} failed",
+            path.display(),
+            texts.len(),
+            failures.len()
+        );
+        if path
+            .extension()
+            .is_some_and(|extension| extension == "appl")
+        {
+            // The game itself is not a scenario. The Japanese one has a few
+            // characters that only Apple's Shift_JIS has, such as 0xFE for ™.
+            println!("  {}", failures.join("\n  "));
+        } else {
+            assert!(failures.is_empty(), "{}", failures.join("\n"));
+        }
     }
 }

@@ -1,5 +1,7 @@
 use thiserror::Error;
 
+use crate::encoding::TextEncoding;
+
 /// Reasons why a file cannot be read or written.
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
 #[non_exhaustive]
@@ -19,6 +21,28 @@ pub enum Error {
     /// The value does not fit in its field in the file.
     #[error("{0} is too large for the file format")]
     TooLarge(&'static str),
+
+    /// Text of a scenario is not valid in the encoding.
+    #[error("the byte at offset {offset} is not valid {encoding}")]
+    Undecodable {
+        /// Encoding that was used to read the text.
+        encoding: TextEncoding,
+        /// Position of the first invalid byte in the text.
+        offset: usize,
+    },
+
+    /// The encoding of the scenario does not have a character of the text.
+    #[error("{character:?} (line {line}, column {column}) does not exist in {encoding}")]
+    Unencodable {
+        /// Encoding of the scenario.
+        encoding: TextEncoding,
+        /// The character that cannot be stored.
+        character: char,
+        /// Line of the character, counted from 1.
+        line: usize,
+        /// Column of the character, counted in characters from 1.
+        column: usize,
+    },
 }
 
 /// Result of the functions of this crate.
