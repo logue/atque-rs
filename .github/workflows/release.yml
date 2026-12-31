@@ -8,7 +8,35 @@ permissions:
   contents: write
 
 jobs:
+  # Creates the draft once, so that the builds do not each make their own.
+  draft:
+    runs-on: ubuntu-latest
+    outputs:
+      release-id: ${{ steps.draft.outputs.id }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check that the tag matches VERSION in app.env
+        run: |
+          version=$(sed -n 's/^VERSION=//p' app.env)
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::The tag is $GITHUB_REF_NAME, but app.env has VERSION=$version."
+            exit 1
+          fi
+
+      - name: Create the draft release
+        id: draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 ||
+            gh release create "$GITHUB_REF_NAME" --draft --verify-tag \
+              --title "Atque-rs $GITHUB_REF_NAME" --notes-file .github/release-notes.md
+          id=$(gh release view "$GITHUB_REF_NAME" --json databaseId --jq .databaseId)
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+
   build-tauri:
+    needs: draft
     strategy:
       fail-fast: false
       matrix:
@@ -64,14 +92,12 @@ jobs:
 
       - run: pnpm --filter atque-ui sync:env
 
-      # Creates a draft release and uploads the installers to it.
+      # Uploads the installers to the draft release.
       - uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           projectPath: crates/app-core
           tauriScript: pnpm --dir ../../app/ui tauri
-          tagName: ${{ github.ref_name }}
-          releaseName: ${{ github.ref_name }}
-          releaseDraft: true
+          releaseId: ${{ needs.draft.outputs.release-id }}
           args: ${{ matrix.args }}

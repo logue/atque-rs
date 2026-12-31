@@ -1,0 +1,13 @@
+diff --git a/dist/index.es.js b/dist/index.es.js
+index 9f4e2b39f751b55fba59c199521d65f1ca3c647e..47f3660d5ae1d18c78830224c3f371f9da2040a9 100644
+--- a/dist/index.es.js
++++ b/dist/index.es.js
+@@ -219,7 +219,7 @@ const Meta = {
+     version: "0.2.0",
+     date: "2026-12-26T02:26:41.973Z"
+ };
+-const toVariable = (key)=>`--cds-${key.replace(/(?<=[a-z])(?=[A-Z0-9])/g, '-').toLowerCase()}`;
++const toVariable = (key)=>`--cds-${key.replace(/([a-z])(?=[A-Z0-9])/g, '$1-').toLowerCase()}`;
+ const resolver = (palette)=>(key)=>palette ? `var(${toVariable(key)}, ${palette[key]})` : `var(${toVariable(key)})`;
+ const typography = {
+     fontFamily: "var(--cds-code-02-font-family, 'IBM Plex Mono', 'Menlo', 'Courier New', monospace)",

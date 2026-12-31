@@ -77,3 +77,6 @@ permissions:
     build: true
   rstack:
     skills: true
+
+patchedDependencies:
+  '@c60/codemirror-theme@0.2.0': patches/@c60__codemirror-theme@0.2.0.patch

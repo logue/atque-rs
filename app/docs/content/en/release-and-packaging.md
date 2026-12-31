@@ -6,6 +6,13 @@
 pnpm build:tauri
 ```
 
+## Release
+
+1. Set `VERSION` in `app.env`, run `pnpm --filter atque-ui sync:env`, and run `cargo check` to update `Cargo.lock`.
+2. Update `.github/release-notes.md`, and merge the changes into `main`.
+3. Push the tag, such as `v0.1.0`. The release workflow stops if it does not match `VERSION`.
+4. The workflow attaches the installers to a draft release. Try them, then publish the draft.
+
 ## Linux builds
 
 Use helper scripts in `scripts/` with Docker files in `docker/` for reproducible builds.

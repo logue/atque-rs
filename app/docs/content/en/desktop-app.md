@@ -2,7 +2,16 @@
 
 Like the [`atque` command](./command-line.md), the app splits a scenario into a folder of files that you can edit, and merges the folder again. It can also edit terminals without a split. The notes on that page about text, pictures and `atque.toml` apply here, too.
 
-There are no ready-made downloads yet. See the build page for your operating system, such as [macOS](./build-macos.md).
+## Installation
+
+Download the file for your system from the [releases page](https://github.com/logue/atque-rs/releases): `.msi` for Windows, `.dmg` for macOS (`aarch64` for Apple silicon, `x64` for Intel), and `.AppImage`, `.deb` or `.rpm` for Linux.
+
+The apps are not signed with a paid certificate, so the system warns you the first time:
+
+- **Windows**: Select **More info**, then **Run anyway**.
+- **macOS**: Close the warning, open **Privacy & Security** in System Settings, and select **Open Anyway**.
+
+Keep a copy of the original scenario. This is an early version, and merged scenarios have had little testing in the game.
 
 ## Split
 
