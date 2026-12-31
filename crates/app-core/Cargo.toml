@@ -34,14 +34,8 @@ tauri-plugin-notification = "2.8"
 tauri-plugin-opener = "2.7"
 tauri-plugin-os = "2.4"
 
-# macOS 固有の最適化
-base64 = "0.23.1"
+base64 = "0.23"
 toml = "1.2"
-[target.'cfg(target_os = "macos")'.dependencies]
-cocoa = "0.27"
-core-foundation = "0.10"
-core-graphics = "0.25"
-objc = "0.2"
 
 # Apple Silicon (ARM64) 向けの設定
 # [target.aarch64-apple-darwin]
