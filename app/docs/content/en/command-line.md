@@ -60,3 +60,18 @@ Warnings are about text that is valid, but probably not meant that way:
 Text that is garbled on purpose can cause warnings, too. If a line should really start with something like `#INFOMATION`, write a code without effect before it, such as `$C0`.
 
 Each line of the output starts with the file, line and column. The command only fails if there are errors.
+
+## Encoding in the Scenario
+
+A comment in the MML for the whole scenario, the text resource 128 (`Resources/TEXT/00128.txt`), can tell the encoding:
+
+```xml
+<marathon_levels>
+  <!-- Encode: Shift_JIS -->
+</marathon_levels>
+```
+
+- The names are `Shift_JIS`, `Mac OS Roman` and `UTF-8`. Others, such as `Big5`, are not supported yet and cause a warning.
+- A split uses the comment instead of detecting the encoding. A merge and a check use it instead of `atque.toml`.
+- `--encoding` and `--target-encoding` still win, with a warning if they differ from the comment.
+- Only Atque-rs reads the comment. It does not change how the game shows text.

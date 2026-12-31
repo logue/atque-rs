@@ -11,7 +11,7 @@ use super::resources::{COLOR_TABLE, Kind, PICTURE, from_file, kind_of_folder, te
 use super::settings::{Placement, SETTINGS_FILE, Settings};
 use super::{
     DATA_FILE, Files, LEVEL_NAMES_FILE, MergeOptions, Merged, RESOURCES_FOLDER, WarningKind,
-    Warnings, at, read_text,
+    Warnings, at, folder_encoding, read_text,
 };
 use crate::encoding::TextEncoding;
 use crate::macbinary::MacBinary;
@@ -44,8 +44,9 @@ const DEFAULT_NAME: &str = "Scenario";
 /// [`Error::File`] with the path of the file that cannot be merged.
 pub fn merge(files: &Files, options: MergeOptions) -> Result<Merged> {
     let settings = Settings::of(files)?;
-    let encoding = options.encoding.unwrap_or(settings.encoding());
+    let (encoding, warning) = folder_encoding(files, &settings, options.encoding);
     let mut warnings = Warnings::default();
+    warnings.0.extend(warning);
     let folder = Folder::sort(files, &mut warnings)?;
 
     let mut levels = BTreeMap::new();

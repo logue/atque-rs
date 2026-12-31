@@ -10,7 +10,8 @@ use super::names::{decode_for_file, sanitize, without_cut_character};
 use super::resources::{TEXT, WAD_TEXT, to_file};
 use super::settings::{Placement, SETTINGS_FILE, Settings};
 use super::{
-    DATA_FILE, Files, LEVEL_NAMES_FILE, PictureMode, RESOURCES_FOLDER, Split, WarningKind, Warnings,
+    DATA_FILE, Files, LEVEL_NAMES_FILE, MML_ID, PictureMode, RESOURCES_FOLDER, Split, WarningKind,
+    Warnings, choose_encoding,
 };
 use crate::encoding::TextEncoding;
 use crate::macbinary::MacBinary;
@@ -44,6 +45,11 @@ pub fn split(file: &[u8], encoding: Option<TextEncoding>) -> Result<Split> {
     let mut resources = ResourceFork::parse(resource_fork)?.resources;
     resources.extend(wad.iter().flat_map(from_wad));
     let levels = wad.as_ref().map_or(&[][..], |wad| &wad.levels);
+    let mml = resources
+        .iter()
+        .find(|resource| [TEXT, WAD_TEXT].contains(&resource.kind) && resource.id == MML_ID)
+        .map(|resource| resource.data.as_slice());
+    let (encoding, warning) = choose_encoding(encoding, mml);
     let encoding = encoding.unwrap_or_else(|| detect(levels, &resources));
 
     let mut splitter = Splitter {
@@ -54,6 +60,10 @@ pub fn split(file: &[u8], encoding: Option<TextEncoding>) -> Result<Split> {
         cinemascope: Vec::new(),
         has_embedded: false,
     };
+    if let Some(kind) = warning {
+        let path = format!("{RESOURCES_FOLDER}/TEXT/{MML_ID:05}.txt");
+        splitter.warnings.add(path, kind);
+    }
     for level in levels {
         if let Some(map_info) = level.chunk(Tag::MAP_INFO) {
             splitter.add_level(level, map_info)?;

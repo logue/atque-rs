@@ -141,6 +141,14 @@ impl Warning {
             WarningKind::MissingFile(name) => {
                 format!("{name}ファイルがないため、.sceAファイルにあるデータを使いました。")
             }
+            WarningKind::UnknownEncoding(name) => {
+                format!(
+                    "コメントで指定された文字コード「{name}」には対応していないため、無視しました。"
+                )
+            }
+            WarningKind::OtherEncoding(declared, used) => {
+                format!("コメントで指定された文字コードは{declared}ですが、{used}を使いました。")
+            }
             WarningKind::StoredInWad => {
                 "リソースフォークに収まらないため、WADに保存しました。".to_owned()
             }

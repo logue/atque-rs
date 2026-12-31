@@ -8,7 +8,7 @@ use std::fmt;
 
 use crate::encoding::TextEncoding;
 use crate::message::Language;
-use crate::scenario::{Files, read_text, settings};
+use crate::scenario::{Files, folder_encoding, read_text, settings};
 use crate::terminal::{self, text};
 use crate::{Error, Result};
 
@@ -147,8 +147,8 @@ fn describe(character: char, space: &str) -> String {
 ///
 /// * `files` - Files of the folder. Only `atque.toml` and the `.term.txt` files
 ///   are read.
-/// * `encoding` - Encoding for the text in the scenario. `None` uses the one in
-///   `atque.toml`, or Shift_JIS without that file.
+/// * `encoding` - Encoding for the text in the scenario. `None` chooses it
+///   like a merge.
 ///
 /// # Returns
 ///
@@ -174,7 +174,7 @@ fn describe(character: char, space: &str) -> String {
 /// ```
 pub fn check(files: &Files, encoding: Option<TextEncoding>) -> Result<Vec<Finding>> {
     let settings = settings::Settings::of(files)?;
-    let encoding = encoding.unwrap_or(settings.encoding());
+    let (encoding, _) = folder_encoding(files, &settings, encoding);
 
     let mut findings = Vec::new();
     let mut untranslated = Vec::new();

@@ -60,11 +60,6 @@ impl Settings {
         )
     }
 
-    /// Returns the encoding of the text in the scenario.
-    pub(crate) fn encoding(&self) -> TextEncoding {
-        self.encoding.unwrap_or(TextEncoding::ShiftJis)
-    }
-
     /// Reads the file. This is the part of TOML that [`Self::to_text`] uses:
     /// comments, and keys with a string or a list of numbers.
     pub(super) fn parse(text: &str) -> Result<Self> {

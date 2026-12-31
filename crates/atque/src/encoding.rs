@@ -52,6 +52,35 @@ impl TextEncoding {
         if ascii { Self::ShiftJis } else { Self::Utf8 }
     }
 
+    /// Reads a comment such as `<!-- Encode: Shift_JIS -->` in MML, which tells
+    /// the encoding of a whole scenario. The games ignore it.
+    ///
+    /// # Returns
+    ///
+    /// `None` without such a comment, or the name as an error if the encoding is
+    /// unknown.
+    pub(crate) fn declared(mml: &[u8]) -> Option<std::result::Result<Self, String>> {
+        // The comment is ASCII; what is around it may be in any encoding.
+        let mml = String::from_utf8_lossy(mml);
+        let name = mml.split("<!--").skip(1).find_map(|comment| {
+            let (key, name) = comment.split_once("-->")?.0.split_once(':')?;
+            let key = key.trim();
+            (key.eq_ignore_ascii_case("encode") || key.eq_ignore_ascii_case("encoding"))
+                .then(|| name.trim())
+        })?;
+        let plain: String = name
+            .chars()
+            .filter(char::is_ascii_alphanumeric)
+            .map(|character| character.to_ascii_lowercase())
+            .collect();
+        Some(match plain.as_str() {
+            "shiftjis" | "sjis" | "macjapanese" => Ok(Self::ShiftJis),
+            "macroman" | "macosroman" | "macintosh" => Ok(Self::MacRoman),
+            "utf8" => Ok(Self::Utf8),
+            _ => Err(name.to_owned()),
+        })
+    }
+
     /// Converts text from a scenario to a string.
     ///
     /// # Errors
@@ -276,6 +305,28 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn comments_tell_the_encoding() {
+        for (mml, expected) in [
+            ("<marathon/>", None),
+            (
+                "<!-- a: b --><!-- Encode: Shift_JIS -->",
+                Some(Ok(ShiftJis)),
+            ),
+            ("<a><!--ENCODING:utf-8--></a>", Some(Ok(Utf8))),
+            ("<!-- encode : Mac OS Roman -->", Some(Ok(MacRoman))),
+            ("<!-- Encode: Big5 -->", Some(Err("Big5".to_owned()))),
+            ("<!-- Encode: Shift_JIS", None),
+            ("Encode: Shift_JIS", None),
+        ] {
+            assert_eq!(TextEncoding::declared(mml.as_bytes()), expected, "{mml}");
+        }
+        assert_eq!(
+            TextEncoding::declared(b"\x93\xfa<!-- Encode: SJIS -->"),
+            Some(Ok(ShiftJis))
+        );
     }
 
     #[test]

@@ -6,7 +6,7 @@ Milestones and progress updates. The tasks of each phase are in `PLAN.md` §4.
 
 - [x] fullerene-tauri-starter ベースの構成へ移行（2026-12-30）
 - [x] コアクレート `crates/atque` を追加（中身は未実装）
-- [ ] アプリのアイコンを差し替え
+- [x] アプリのアイコンを差し替え（2026-12-31）
 - [x] ファイルフォーマットの仕様を `app/docs/content/<lang>/design/` に整理し、実データで照合（2026-12-30）
 
 ## Phase 2: コア & `cli` feature の実装
@@ -31,3 +31,4 @@ Milestones and progress updates. The tasks of each phase are in `PLAN.md` §4.
 
 - [x] ターミナルのリンター（2026-12-31）
 - [x] 文字コードごとの違いを `encoding.rs` に集約し、Big5 等を追加できる形に整理（2026-12-31。Big5 自体は未対応）
+- [x] MML のコメントによる文字コードの指定（2026-12-31）

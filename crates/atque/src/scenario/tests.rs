@@ -473,3 +473,38 @@ fn damaged_scenarios_do_not_panic() {
         let _ = split(&scenario[..index], None);
     }
 }
+
+#[test]
+fn a_comment_in_the_mml_sets_the_encoding() {
+    const PATH: &str = "Resources/TEXT/00128.txt";
+    let mml = |name: &str| format!("<marathon_levels><!-- Encode: {name} --></marathon_levels>");
+    let first = |warnings: &[Warning]| warnings.first().map(|warning| warning.kind.clone());
+
+    let mut files = split(&mac_scenario(), None).unwrap().files;
+    files.insert(PATH.to_owned(), mml("UTF-8").into());
+    // Wins over atque.toml, which says Shift_JIS.
+    let merged = merge(&files, MergeOptions::default()).unwrap();
+    assert_eq!(first(&merged.warnings), None);
+    let copy = split(&merged.data, None).unwrap();
+    assert!(text(&copy.files, "atque.toml").contains("encoding = \"utf-8\""));
+    assert!(text_of_level(&copy).contains("接続中"));
+
+    // An option wins, but the comment is wrong then.
+    let options = MergeOptions {
+        encoding: Some(ShiftJis),
+        ..MergeOptions::default()
+    };
+    let other = WarningKind::OtherEncoding(TextEncoding::Utf8, ShiftJis);
+    let merged = merge(&files, options).unwrap();
+    assert_eq!(first(&merged.warnings), Some(other));
+
+    // Not supported yet, so it changes nothing.
+    files.insert(PATH.to_owned(), mml("Big5").into());
+    let unknown = Some(WarningKind::UnknownEncoding("Big5".to_owned()));
+    let merged = merge(&files, MergeOptions::default()).unwrap();
+    assert_eq!(first(&merged.warnings), unknown);
+    let copy = split(&merged.data, None).unwrap();
+    assert_eq!(first(&copy.warnings), unknown);
+    assert_eq!(copy.warnings[0].path, PATH);
+    assert!(text(&copy.files, "atque.toml").contains("encoding = \"shift-jis\""));
+}

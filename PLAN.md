@@ -232,7 +232,7 @@ Aleph One JP がゲーム内で使うフォントに合わせ、ターミナル�
 
 - [x] fullerene-tauri-starter をベースに、リポジトリを §2.5 の構成（`crates/*`, `app/*`）へ移行し、`AGENTS.md` と `README.md` を更新する。
 - [x] コアクレート `crates/atque` を追加し、`crates/app-core` から参照する。
-- [ ] アプリのアイコンをスターターのものから差し替える。
+- [x] アプリのアイコンをスターターのものから差し替える。
 - [x] 最新 [treellama/atque](https://codeberg.org/treellama/atque)（`ferro/`, `split.cpp`, `merge.cpp`, `MacBinaryII.cpp`, `PICTResource.cpp`, `CLUTResource.cpp`, `ResourceManager.cpp`）から WAD2 / MacBinary / リソースフォーマットの仕様を抽出し、§2.6 に従って ADR として `app/docs/content/<lang>/design/` に整理する。
 
 ### Phase 2: コア & `cli` feature の実装（ラウンドトリップ検証）
@@ -259,7 +259,7 @@ Aleph One JP がゲーム内で使うフォントに合わせ、ターミナル�
 - [ ] （将来）中国語シナリオのために Big5 等を追加する。
   - `TextEncoding` に値を足し、`encoding.rs` の `match` を埋める（文字の長さ、描画幅、文字化けの対応）。続けて `settings.rs` の名前、CLI と `crates/app-core` の選択肢、画面の一覧に加える。
   - 前提（ASCII がそのままで、ほかの文字に 0x40 未満のバイトがない）は Big5 と GBK が満たす。GB18030 は 4 バイト文字に数字のバイトを含むため満たさない。
-  - Shift_JIS と Big5 は確実には見分けられないため、自動判別には含めず、明示的に指定する。
+  - Shift_JIS と Big5 は確実には見分けられないため、自動判別には含めない。シナリオ全体の MML（テキストリソース 128 番）に `<!-- Encode: Big5 -->` のようなコメントを入れて指定する。コメントなので、ゲーム本体には影響しない。読み取りは実装済みで、`TextEncoding::declared` に名前を足せばよい。
   - 表示できるかはゲーム側次第。Aleph One 側の対応と、代わりに UTF-8 を使う案を先に検討する。
 - [ ] EMR 3.0 シナリオテキストの UTF-8 抽出と、AI 翻訳ワークフローでの実機テストを行う。
 
