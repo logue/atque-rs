@@ -662,3 +662,92 @@ fn layouts_follow_the_edits() {
     assert_eq!(layout[0].groups[0].lines[0][0].text, "切断");
     assert!(scenario.terminal_layout(5).is_err());
 }
+
+/// Returns the width of the frame of each picture in both forks, by number.
+fn frame_widths(file: &[u8]) -> BTreeMap<i16, u16> {
+    let container = MacBinary::parse(file).unwrap().unwrap();
+    let mut resources = ResourceFork::parse(&container.resource_fork)
+        .unwrap()
+        .resources;
+    for level in entries(file) {
+        if let Some(data) = level.chunk(resources::PICTURE) {
+            resources.push(resource(b"PICT", level.index, None, data));
+        }
+    }
+    let width = |data: &[u8]| u16::from_be_bytes([data[8], data[9]]);
+    resources
+        .iter()
+        .map(|resource| (resource.id, width(&resource.data)))
+        .collect()
+}
+
+#[test]
+fn wide_terminal_pictures_get_their_frame() {
+    let pict = |width| {
+        crate::picture::from_file(
+            &png_file(width, [1, 2, 3]),
+            false,
+            None,
+            PictureMode::Legacy,
+        )
+        .unwrap()
+        .data
+    };
+    let text = ";\n#TERMINAL 0\n#LOGON 5\n#PICT 0\n#PICT 1\n#PICT 2 RIGHT\n#PICT 3 CENTER\n\
+                #PICT 4\n#ENDTERMINAL 0\n";
+    let mut first = level(0, "Start", "Start");
+    let chunk = terminal::from_text(text, ShiftJis).unwrap();
+    level::set_chunk(&mut first, Tag::TERMINAL, chunk);
+    first.chunks.push(Chunk::new(resources::PICTURE, pict(614)));
+    let pictures = [
+        (1, 614),
+        (2, 614),
+        (3, 614),
+        (4, 613),
+        (5, 614),
+        (6, 614),
+        (10001, 614),
+    ];
+    let fork = ResourceFork {
+        attributes: 0,
+        resources: pictures
+            .map(|(id, width)| resource(b"PICT", id, None, &pict(width)))
+            .to_vec(),
+    };
+    let file = MacBinary {
+        data_fork: wad(vec![first]).to_bytes().unwrap(),
+        resource_fork: fork.to_bytes().unwrap(),
+        ..MacBinary::default()
+    }
+    .to_bytes()
+    .unwrap();
+    // Not the centered ones, the narrower one and the one that no terminal shows.
+    let expected = BTreeMap::from([
+        (0, 307),
+        (1, 307),
+        (2, 307),
+        (3, 614),
+        (4, 613),
+        (5, 614),
+        (6, 614),
+        (10001, 307),
+    ]);
+
+    let scenario = ScenarioFile::open(file.clone(), None).unwrap();
+    let saved = scenario.to_bytes().unwrap();
+    assert_eq!(saved.len(), file.len());
+    assert_eq!(frame_widths(&saved), expected);
+    let again = ScenarioFile::open(saved.clone(), None).unwrap();
+    assert_eq!(again.to_bytes().unwrap(), saved);
+
+    let files = split(&file, None).unwrap().files;
+    for pictures in [None, Some(PictureMode::Embed)] {
+        let options = MergeOptions {
+            pictures,
+            ..MergeOptions::default()
+        };
+        let merged = merge(&files, options).unwrap();
+        assert!(merged.warnings.is_empty());
+        assert_eq!(frame_widths(&merged.data), expected);
+    }
+}

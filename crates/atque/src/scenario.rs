@@ -14,7 +14,7 @@ mod resources;
 pub(crate) mod settings;
 mod split;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 pub use editor::{LevelInfo, ScenarioFile};
@@ -24,7 +24,7 @@ pub use split::split;
 pub use crate::picture::{ImageFormat, PictureImage};
 
 use crate::encoding::TextEncoding;
-use crate::{Error, Result};
+use crate::{Error, Result, picture, terminal, wad};
 
 /// Files of a scenario folder. The key is the path with `/` between its parts.
 pub type Files = BTreeMap<String, Vec<u8>>;
@@ -61,6 +61,50 @@ fn choose_encoding(
         }
         (_, declared) => (option.or(declared.and_then(std::result::Result::ok)), None),
     }
+}
+
+/// What Aleph One adds to the number of a picture to find a version with more
+/// colors, in the order of its search.
+const PICTURE_OFFSETS: [i16; 3] = [20000, 10000, 0];
+
+/// Returns the numbers of all pictures that terminals show next to text.
+///
+/// # Arguments
+///
+/// * `chunks` - The `term` chunks of the levels.
+fn pictures_beside_text<'a>(chunks: impl IntoIterator<Item = &'a [u8]>) -> BTreeSet<i16> {
+    chunks
+        .into_iter()
+        .flat_map(terminal::pictures_beside_text)
+        .flat_map(|id| PICTURE_OFFSETS.map(|offset| id.checked_add(offset)))
+        .flatten()
+        .collect()
+}
+
+/// Makes wide pictures in the WAD cover the whole terminal.
+///
+/// # Arguments
+///
+/// * `levels` - Entries of the WAD.
+/// * `ids` - Pictures that terminals show next to text.
+///
+/// # Returns
+///
+/// Whether a picture changed.
+fn fill_terminals<'a>(
+    levels: impl IntoIterator<Item = &'a mut wad::Level>,
+    ids: &BTreeSet<i16>,
+) -> bool {
+    let mut has_changed = false;
+    for level in levels {
+        if ids.contains(&level.index) {
+            for chunk in &mut level.chunks {
+                has_changed |=
+                    chunk.tag == resources::PICTURE && picture::fill_terminal(&mut chunk.data);
+            }
+        }
+    }
+    has_changed
 }
 
 /// Finds the MML for the whole scenario in a scenario folder.

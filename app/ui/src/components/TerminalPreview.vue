@@ -78,7 +78,9 @@ const isWide = computed(
   () =>
     pictureArea.value !== null &&
     pictureArea.value.width < CINEMASCOPE &&
-    picture?.width === CINEMASCOPE
+    picture?.width === CINEMASCOPE &&
+    // Saving cannot give these a frame.
+    !picture.url.startsWith('data:image/jpeg')
 );
 
 /** Where the image goes: centered, and made smaller if it does not fit */
@@ -86,7 +88,7 @@ const image = computed<Area | null>(() => {
   const area = pictureArea.value;
   if (!area || !picture) return null;
   // The game places the narrow frame, and draws the image beyond it. The preview
-  // does so without that frame, too: such pictures have only lost it.
+  // does so without that frame, too, because saving adds it.
   const frame = picture.cinemascope || isWide.value ? picture.width / 2 : picture.width;
   const scale = Math.min(1, area.width / frame, area.height / picture.height);
   const height = picture.height * scale;
@@ -220,7 +222,7 @@ en:
   map: 'Map with goal {number}'
   no_picture: 'No picture {number} in this scenario'
   not_shown: There is no preview for this group.
-  lost_frame: 'Picture {number} has no Cinemascope frame, so Aleph One shows it smaller.'
+  lost_frame: 'Picture {number} has no Cinemascope frame, and Aleph One shows it smaller. Saving adds the frame.'
 ja:
   preview: ターミナルのプレビュー
   group: 'ターミナル{terminal}：{group}'
@@ -230,7 +232,7 @@ ja:
   map: '目標{number}の地図'
   no_picture: 'このシナリオに画像{number}はありません'
   not_shown: このグループのプレビューはありません。
-  lost_frame: '画像{number}にはCinemascope用の枠がないため、Aleph Oneでは小さく表示されます。'
+  lost_frame: '画像{number}にはCinemascope用の枠がないため、Aleph Oneでは小さく表示されます。保存すると枠が付きます。'
 </i18n>
 
 <style lang="scss" scoped>

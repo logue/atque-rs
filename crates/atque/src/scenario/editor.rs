@@ -6,9 +6,9 @@ use super::level::{name_in_map_info, set_chunk};
 use super::names::{decode_for_file, without_cut_character};
 use super::resources::PICTURE;
 use super::split::{find_encoding, read_map};
-use super::{PictureImage, Warning};
+use super::{PICTURE_OFFSETS, PictureImage, Warning, fill_terminals, pictures_beside_text};
 use crate::encoding::TextEncoding;
-use crate::macbinary::{MacBinary, replace_data_fork};
+use crate::macbinary::{MacBinary, replace_forks};
 use crate::picture;
 use crate::resource::{Resource, ResourceFork, from_wad};
 use crate::terminal::{self, TerminalLayout, TerminalText};
@@ -30,6 +30,10 @@ pub struct LevelInfo {
 ///
 /// Nothing but the edited terminals changes: other levels, chunks and
 /// resources, and terminals whose text stays the same, keep their bytes.
+///
+/// The only exception are pictures that are 614 pixels wide. They are made to
+/// cover the whole terminal, but Aleph One shrinks them if a tool has lost the
+/// narrow frame. Writing the file restores that frame.
 ///
 /// # Examples
 ///
@@ -187,7 +191,7 @@ impl ScenarioFile {
     ///
     /// Fails if the picture is damaged, or is not a single bitmap.
     pub fn picture(&self, id: i16) -> Result<Option<PictureImage>> {
-        [20000, 10000, 0]
+        PICTURE_OFFSETS
             .into_iter()
             .filter_map(|offset| self.picture_resource(id.checked_add(offset)?))
             .next()
@@ -245,15 +249,12 @@ impl ScenarioFile {
     /// # Returns
     ///
     /// The file in the container that it was opened from. Without changes, these
-    /// are the bytes of the opened file.
+    /// are the bytes of the opened file, unless a picture needs its frame.
     ///
     /// # Errors
     ///
     /// [`Error::TooLarge`] if the file exceeds the limits of the format.
     pub fn to_bytes(&self) -> Result<Vec<u8>> {
-        if !self.is_changed() {
-            return Ok(self.file.clone());
-        }
         let mut wad = self.wad.clone();
         for level in &mut wad.levels {
             // Resources can have the number of a level, but no map info.
@@ -263,9 +264,36 @@ impl ScenarioFile {
                 set_chunk(level, Tag::TERMINAL, chunk.clone());
             }
         }
+        let terminals = maps(&wad).filter_map(|(level, _)| level.chunk(Tag::TERMINAL));
+        let ids = pictures_beside_text(terminals);
+        let mut has_new_frame = fill_terminals(&mut wad.levels, &ids);
+
+        let container = if self.in_container {
+            MacBinary::parse(&self.file)?
+        } else {
+            None
+        };
+        let mut fork = container.map_or_else(Vec::new, |container| container.resource_fork);
+        for (offset, resource) in ResourceFork::parse_in_place(&fork)?.1 {
+            let end = offset + resource.data.len();
+            let mut data = resource.data;
+            if resource.kind == PICTURE
+                && ids.contains(&resource.id)
+                && picture::fill_terminal(&mut data)
+                // An embedded PNG file, which only a merge converts.
+                && data.len() == end - offset
+            {
+                fork[offset..end].copy_from_slice(&data);
+                has_new_frame = true;
+            }
+        }
+
+        if !self.is_changed() && !has_new_frame {
+            return Ok(self.file.clone());
+        }
         let data_fork = wad.to_bytes()?;
         if self.in_container {
-            replace_data_fork(&self.file, &data_fork)
+            replace_forks(&self.file, &data_fork, &fork)
         } else {
             Ok(data_fork)
         }

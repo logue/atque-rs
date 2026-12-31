@@ -301,7 +301,7 @@ describe('EditPanel', () => {
     };
     const lost = await openScenario();
     expect(position(lost)).toEqual([9, 27, 614, 266]);
-    expect(lost.text()).toContain('Picture 201 has no Cinemascope frame');
+    expect(lost.text()).toContain('Saving adds the frame');
 
     picture.cinemascope = true;
     const intact = await openScenario();

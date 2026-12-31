@@ -50,8 +50,25 @@ impl ResourceFork {
     ///
     /// [`Error::OutOfBounds`] or [`Error::Invalid`] if the fork is damaged.
     pub fn parse(fork: &[u8]) -> Result<Self> {
+        let (attributes, resources) = Self::parse_in_place(fork)?;
+        Ok(Self {
+            attributes,
+            resources: resources
+                .into_iter()
+                .map(|(_, resource)| resource)
+                .collect(),
+        })
+    }
+
+    /// Reads a resource fork like [`ResourceFork::parse`].
+    ///
+    /// # Returns
+    ///
+    /// The attributes, and the resources with the offset of their data in the
+    /// fork.
+    pub(crate) fn parse_in_place(fork: &[u8]) -> Result<(u16, Vec<(usize, Resource)>)> {
         if fork.is_empty() {
-            return Ok(Self::default());
+            return Ok((0, Vec::new()));
         }
         let data = part(fork, 0, 8, "resource data")?;
         let map = part(fork, 4, 12, "resource map")?;
@@ -79,20 +96,21 @@ impl ResourceFork {
                 remaining = remaining
                     .checked_sub(4 + contents.len())
                     .ok_or(Error::Invalid("resources overlap"))?;
-                resources.push(Resource {
+                let resource = Resource {
                     kind,
                     id: i16::from_be_bytes(array(reference, 0, "resource map")?),
                     name: read_name(map, names, reference)?,
                     attributes: reference[4],
                     data: contents.to_vec(),
-                });
+                };
+                // The contents are a part of the fork.
+                let offset = contents.as_ptr() as usize - fork.as_ptr() as usize;
+                resources.push((offset, resource));
             }
         }
 
-        Ok(Self {
-            attributes: u16::from_be_bytes(array(map, 22, "resource map")?),
-            resources,
-        })
+        let attributes = u16::from_be_bytes(array(map, 22, "resource map")?);
+        Ok((attributes, resources))
     }
 
     /// Writes a resource fork, with the types in the order of their first use.

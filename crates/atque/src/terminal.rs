@@ -160,6 +160,22 @@ pub(crate) fn raw_texts(chunk: &[u8]) -> Result<Vec<Vec<u8>>> {
         .collect()
 }
 
+/// Returns the numbers of the pictures that terminals show next to text.
+///
+/// # Arguments
+///
+/// * `chunk` - Data of the `term` chunk. Damaged terminals are skipped.
+pub(crate) fn pictures_beside_text(chunk: &[u8]) -> Vec<i16> {
+    split(chunk)
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|bytes| Terminal::parse(bytes).ok())
+        .flat_map(|terminal| terminal.groups)
+        .filter(|group| group.kind == text::PICTURE && group.flags & text::CENTER == 0)
+        .map(|group| group.argument)
+        .collect()
+}
+
 /// Splits a chunk into the bytes of its terminals.
 fn split(chunk: &[u8]) -> Result<Vec<&[u8]>> {
     let mut terminals = Vec::new();

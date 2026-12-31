@@ -256,5 +256,45 @@ pub(crate) fn from_file(
     })
 }
 
+/// Makes a picture cover the whole terminal, if it is as wide as that.
+///
+/// Aleph One only does this if the frame in the resource is narrower than the
+/// pixels. Many tools write a frame of the same size, and the game then shrinks
+/// the picture to half of the terminal.
+///
+/// # Arguments
+///
+/// * `resource` - A `PICT` resource that a terminal shows next to text. Only the
+///   width of its frame changes, unless it has an embedded PNG file: Aleph One
+///   would cut that, so it becomes a bitmap.
+///
+/// # Returns
+///
+/// Whether the resource changed.
+pub(crate) fn fill_terminal(resource: &mut Vec<u8>) -> bool {
+    // Avoids unpacking all other pictures.
+    if pict::frame_width(resource) != Some(DOUBLE_WIDTH) {
+        return false;
+    }
+    let new = match pict::read(resource) {
+        Ok((picture, _)) if picture.width != DOUBLE_WIDTH => return false,
+        Ok((_, None)) => None,
+        Ok((mut picture, Some(_))) => {
+            picture.cinemascope = true;
+            match pict::write(&picture) {
+                Ok(new) => Some(new),
+                Err(_) => return false,
+            }
+        }
+        // JPEG files, and pictures with drawing commands.
+        Err(_) => return false,
+    };
+    match new {
+        Some(new) => *resource = new,
+        None => pict::set_frame_width(resource, FRAME_WIDTH),
+    }
+    true
+}
+
 #[cfg(test)]
 mod tests;

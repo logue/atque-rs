@@ -16,7 +16,7 @@ use atque::media::liquid_types;
 use atque::resource::{Resource, ResourceFork, from_wad};
 use atque::scenario::{MergeOptions, PictureMode, ScenarioFile};
 use atque::terminal::GroupKind;
-use atque::wad::{WadFile, has_valid_checksum};
+use atque::wad::{Level, WadFile, has_valid_checksum};
 use atque::{Error, Tag};
 use atque::{scenario, str_list, terminal};
 
@@ -54,6 +54,25 @@ fn summary(resources: &[Resource]) -> String {
         .map(|(kind, count)| format!("{} {count}", kind.0.escape_ascii()))
         .collect();
     counts.join(", ")
+}
+
+/// Accepts the narrow frame that wide terminal pictures get.
+///
+/// # Returns
+///
+/// How many pictures got one.
+fn accept_frame(old: &mut Level, new: &Level) -> usize {
+    let mut count = 0;
+    for (old, new) in old.chunks.iter_mut().zip(&new.chunks) {
+        if old.tag == Tag(*b"PICT")
+            && old.data[2..10] == [0, 0, 0, 0, 1, 10, 2, 102]
+            && new.data[8..10] == [1, 51]
+        {
+            old.data[8..10].copy_from_slice(&[1, 51]);
+            count += 1;
+        }
+    }
+    count
 }
 
 /// Describes how a written file compares to the original.
@@ -139,7 +158,15 @@ fn real_pictures_survive_conversion() {
         for (name, data) in files.iter().filter(|(path, _)| is_png(path)) {
             assert!(without_original(&copy[name]) == *data, "{name}");
         }
-        assert_eq!(copy["atque.toml"], files["atque.toml"]);
+        // The merge gives wide pictures their frame, and the next split lists them.
+        let settings = |files: &scenario::Files| {
+            let text = String::from_utf8(files["atque.toml"].clone()).unwrap();
+            let lines = text
+                .lines()
+                .filter(|line| !line.starts_with("cinemascope") && !line.contains("614 pixels"));
+            lines.map(str::to_owned).collect::<Vec<_>>()
+        };
+        assert_eq!(settings(&copy), settings(&files));
 
         // Embedded files stay the same, and need no option the next time.
         let embed = MergeOptions {
@@ -378,6 +405,7 @@ fn real_scenarios_survive_split_and_merge() {
                         }
                         level.directory_data[end..].fill(0);
                     }
+                    accept_frame(&mut level, new_level);
                     assert!(
                         *new_level == level,
                         "{}: level {}",
@@ -410,7 +438,15 @@ fn real_terminals_can_be_edited_in_place() {
             }
             None => (WadFile::parse(file).unwrap(), Vec::new(), Vec::new()),
         };
-        let (wad, fork, header) = parts(&file);
+        // Wide pictures get their frame, whether terminals change or not.
+        let baseline = scenario.to_bytes().unwrap();
+        let (mut original, original_fork, _) = parts(&file);
+        let (wad, fork, header) = parts(&baseline);
+        assert!(original_fork == fork);
+        let pairs = original.levels.iter_mut().zip(&wad.levels);
+        let frames: usize = pairs.map(|(old, new)| accept_frame(old, new)).sum();
+        assert!(original.levels == wad.levels);
+        assert_eq!(frames == 0, baseline == file);
 
         let levels = scenario.levels();
         let mut count = 0;
@@ -435,7 +471,7 @@ fn real_terminals_can_be_edited_in_place() {
                 for (old, new) in wad.levels.iter().zip(&new_wad.levels) {
                     let mut old = old.clone();
                     if old.index == info.index && old.chunk(Tag::MAP_INFO).is_some() {
-                        let position = |level: &atque::wad::Level| {
+                        let position = |level: &Level| {
                             let mut chunks = level.chunks.iter();
                             chunks.position(|chunk| chunk.tag == Tag::TERMINAL).unwrap()
                         };
@@ -449,9 +485,9 @@ fn real_terminals_can_be_edited_in_place() {
             scenario.set_terminals(info.index, &original).unwrap();
             assert!(!scenario.is_changed(), "{name}");
         }
-        assert!(scenario.to_bytes().unwrap() == file);
+        assert!(scenario.to_bytes().unwrap() == baseline);
         println!(
-            "{}: {count} of {} levels edited",
+            "{}: {count} of {} levels edited, {frames} new frames",
             path.display(),
             levels.len()
         );

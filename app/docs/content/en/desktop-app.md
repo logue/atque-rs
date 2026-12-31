@@ -23,7 +23,7 @@ If something is wrong, the app shows the file to fix and writes no scenario. War
 
 ## Edit Terminals
 
-On the **Edit terminals** tab, you can edit the terminals of a scenario file without splitting it. Everything else in the file stays the same.
+On the **Edit terminals** tab, you can edit the terminals of a scenario file without splitting it. Everything else in the file stays the same, except for the frame of wide pictures (see below).
 
 1. Choose the scenario file, then a **Level**. For English scenarios, set **Text encoding** to Mac OS Roman.
 2. Edit the text. It has the same format as the `.term.txt` files. The preview next to it shows the group that the cursor is in, with the line breaks of the game.
@@ -34,7 +34,7 @@ The editor colors directives and codes. The background of `$C0` to `$C7` is the 
 
 Levels with changes are marked with `*`, and all of them are saved together. Nothing can be saved while a level has errors.
 
-The preview uses the fonts of your computer. It comes closest to Aleph One JP if Source Han Mono is installed. It shows only pictures that are in the scenario file. Pictures that are 614 pixels wide cover the whole terminal, with the text on top. If such a picture has lost its Cinemascope frame, Aleph One shows it smaller. A note says so.
+The preview uses the fonts of your computer. It comes closest to Aleph One JP if Source Han Mono is installed. It shows only pictures that are in the scenario file. Pictures that are 614 pixels wide cover the whole terminal, with the text on top. If such a picture has lost its Cinemascope frame, Aleph One shows it smaller. A note says so, and saving adds the frame. **Save as** also does this without other changes.
 
 The text colors follow the MML in the `Scripts` folder next to the scenario or one folder above. In `<interface>`, the `<color>` elements 18 to 25 are the colors of `$C0` to `$C7`. Changes by plugins or by MML inside the scenario file are not shown.
 

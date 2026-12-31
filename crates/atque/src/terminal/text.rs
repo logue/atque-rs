@@ -11,7 +11,7 @@ pub(super) const RIGHT: i16 = 0x0001;
 pub(super) const CENTER: i16 = 0x0002;
 
 /// Type of the groups with a picture and text.
-const PICTURE: i16 = 12;
+pub(super) const PICTURE: i16 = 12;
 /// Type of the groups with text over the whole width.
 const INFORMATION: i16 = 4;
 
