@@ -20,4 +20,4 @@ Milestones and progress updates. The tasks of each phase are in `PLAN.md` §4.
 - [x] コアの split / merge（2026-12-31）
 - [x] CLI（2026-12-31）
 - [x] 画像と PNG の変換、PNG の埋め込み（2026-12-31）
-- [ ] カラーテーブルとサウンドの変換、`.bmp` / `.jpg` の結合
+- [x] カラーテーブルとサウンドの変換、`.bmp` / `.jpg` の結合（2026-12-31）

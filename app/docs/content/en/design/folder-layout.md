@@ -53,7 +53,8 @@ A split writes a folder that people edit, and a merge reads it back. Atque-rs us
 - The `.sceA` file also keeps the terminals and scripts. A merge uses them if the text files are missing, which gives a warning, and for the terminals and scripts that have not changed. The original Atque replaces them with the files.
 - A resource with the same number as a level, as in Marathon RubiconX, stays in the `.sceA` file of that level.
 - A split writes pictures as `.png`, which the original Atque cannot merge. A picture that is not a single bitmap stays a `.pct` file, which gives a warning.
-- For now, color tables and sounds are written as `.bin` in the folder of their type in hexadecimal. Atque-rs cannot merge `.bmp`, `.jpg`, `.act` and `.wav` files yet.
+- Color tables are written as `.act` and sounds as `.wav`. If such a file cannot hold everything in a color table, or if a sound is compressed, the resource stays a `.bin` file in the folder of its type in hexadecimal, which gives a warning.
+- A merge also reads the `.bmp`, `.jpg`, `.act` and `.wav` files of the original Atque.
 - A level name can end with half of a character, because its field has only 65 bytes. A split removes that byte and reports it.
 - The dates of a MacBinary file, the attributes of resources, and data after the end of a name are not kept. The games do not use them.
 - A file that cannot be merged is an error. The original Atque often logs it and goes on without the file.

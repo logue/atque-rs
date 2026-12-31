@@ -93,7 +93,12 @@ fn mac_scenario() -> Vec<u8> {
             resource(b"STR#", 128, None, b"\x00\x01\x02OK"),
             resource(b"STR#", 129, None, b"\x00\x01\x02\xFFx"),
             resource(b"TEXT", -12, None, &sjis("<x>\r日本</x>")),
-            resource(b"clut", 1600, None, &[9]),
+            resource(
+                b"clut",
+                1600,
+                None,
+                &[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 2, 2, 3, 3],
+            ),
             resource(b"term", 1001, None, &sjis("#LOGON\r日本\r")),
             resource(b"text", 5, None, b"a"),
         ],
@@ -195,8 +200,8 @@ fn files_have_the_layout_of_atque() {
         "Level Select Names.txt",
         "Resources/53545223/00128.txt",
         "Resources/53545223/00129.bin",
-        "Resources/636c7574/01600.bin",
         "Resources/74657874/00005.txt",
+        "Resources/CLUT/01600.act",
         "Resources/PICT/01600.pct",
         "Resources/PICT/Resource Names.txt",
         "Resources/TEXT/-0012.txt",
@@ -322,6 +327,29 @@ fn folders_of_the_original_atque_are_merged() {
 }
 
 #[test]
+fn color_tables_have_the_layout_of_their_place() {
+    let mut files = split(&windows_scenario(), None).unwrap().files;
+    let mut file = vec![0; 772];
+    file[..3].copy_from_slice(&[1, 2, 3]);
+    file[769] = 1;
+    files.insert("Resources/CLUT/00200.act".to_owned(), file);
+    let table = |files: &Files| {
+        let data = merge(files, MergeOptions::default()).unwrap().data;
+        let resources = match MacBinary::parse(&data).unwrap() {
+            Some(file) => ResourceFork::parse(&file.resource_fork).unwrap().resources,
+            None => crate::resource::from_wad(&WadFile::parse(&data).unwrap()),
+        };
+        resources.into_iter().find(|r| r.id == 200).unwrap().data
+    };
+    let data = table(&files);
+    assert_eq!(data.len(), 1542);
+    assert_eq!(data[..12], [0, 1, 0, 0, 0, 0, 1, 1, 2, 2, 3, 3]);
+    edit(&mut files, "atque.toml", "wad", "fork");
+    let data = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 2, 2, 3, 3];
+    assert_eq!(table(&files), data);
+}
+
+#[test]
 fn other_data_forks_are_kept() {
     let scenario = MacBinary::parse(&mac_scenario()).unwrap().unwrap();
     for data_fork in [b"anything".to_vec(), vec![]] {
@@ -396,7 +424,7 @@ fn mistakes_name_the_file() {
     let picture = "Resources/PICT/01601.bmp";
     let (at, error) = with(picture, b"BM");
     assert_eq!(at, picture);
-    assert!(matches!(error, Error::Unsupported(_)));
+    assert!(matches!(error, Error::Invalid(_)));
     assert_eq!(with("Resources/TEXT/128.txt", b"").0, "Resources: text 128");
     assert_eq!(with("Resources/TEXT/0.txt", b"").0, "Resources: 0");
     let long = format!("0 {}", "あ".repeat(33));

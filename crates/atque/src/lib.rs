@@ -15,6 +15,7 @@ pub mod media;
 mod picture;
 pub mod resource;
 pub mod scenario;
+mod sound;
 pub mod str_list;
 mod tag;
 pub mod terminal;

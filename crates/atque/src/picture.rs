@@ -1,7 +1,10 @@
-//! Pictures: conversion between `PICT` resources and PNG.
+//! Pictures and color tables: conversion of `PICT` and `clut` resources.
 //!
 //! The formats are described in `app/docs/content/en/design/resources.md`.
 
+mod bmp;
+pub(crate) mod clut;
+mod jpeg;
 mod pict;
 mod png;
 
@@ -55,17 +58,18 @@ impl Picture {
     }
 }
 
-/// PNG file for a `PICT` resource.
-pub(crate) struct PngFile {
+/// PNG or JPEG file for a `PICT` resource.
+pub(crate) struct PictureFile {
+    pub extension: &'static str,
     pub data: Vec<u8>,
     /// The picture was made with Cinemascope. A PNG cannot express this, so
-    /// [`from_png`] needs it.
+    /// [`from_file`] needs it.
     pub cinemascope: bool,
     /// How the resource holds the picture.
     pub mode: PictureMode,
 }
 
-/// `PICT` resource for a PNG file.
+/// `PICT` resource for a picture file.
 pub(crate) struct PictResource {
     pub data: Vec<u8>,
     /// Palette of an edited indexed picture. `None` if the picture looks like
@@ -73,17 +77,30 @@ pub(crate) struct PictResource {
     pub new_palette: Option<Vec<Color>>,
 }
 
-/// Converts a `PICT` resource to a PNG file, which also keeps the resource.
+/// Converts a `PICT` resource to a file.
+///
+/// # Returns
+///
+/// The JPEG file in the resource, or a PNG file that also keeps the resource.
 ///
 /// # Errors
 ///
 /// Fails if the picture is damaged, or is not a single bitmap.
-pub(crate) fn to_png(resource: &[u8]) -> Result<PngFile> {
+pub(crate) fn to_file(resource: &[u8]) -> Result<PictureFile> {
+    if let Some(file) = pict::jpeg_file(resource) {
+        return Ok(PictureFile {
+            extension: "jpg",
+            data: file.to_vec(),
+            cinemascope: false,
+            mode: PictureMode::Legacy,
+        });
+    }
     let (picture, embedded) = pict::read(resource)?;
-    Ok(PngFile {
+    Ok(PictureFile {
+        extension: "png",
         data: match embedded {
             Some(file) => png::with_original(file, resource)?,
-            None => png::write(&picture, resource)?,
+            None => png::write(&picture, Some(resource))?,
         },
         cinemascope: picture.cinemascope,
         mode: mode_of(embedded),
@@ -97,27 +114,45 @@ fn mode_of(embedded: Option<&[u8]>) -> PictureMode {
     }
 }
 
-/// Converts a PNG file to a `PICT` resource.
+/// Converts a PNG, BMP or JPEG file to a `PICT` resource.
 ///
 /// # Arguments
 ///
-/// * `file` - The PNG file. The resource that it was made from is used if it
-///   still looks the same.
+/// * `file` - The file. If it is a PNG file with the resource that it was made
+///   from, and still looks the same, that resource is used.
 /// * `cinemascope` - Whether the picture has twice the width of its frame. Such
 ///   a picture is never embedded, because Aleph One would cut its right half.
 /// * `mode` - How the resource holds the picture. `None` keeps the way of an
-///   unchanged picture, and uses `default` for others.
+///   unchanged picture, and uses `default` for others. JPEG files are always
+///   stored as they are.
 ///
 /// # Errors
 ///
 /// Fails if the file is damaged, has transparent pixels or is too large.
-pub(crate) fn from_png(
+pub(crate) fn from_file(
     file: &[u8],
     cinemascope: bool,
     mode: Option<PictureMode>,
     default: PictureMode,
 ) -> Result<PictResource> {
-    let (mut picture, original) = png::read(file)?;
+    if jpeg::is_jpeg(file) {
+        if cinemascope {
+            return Err(Error::Invalid(
+                "a Cinemascope picture cannot be a JPEG file",
+            ));
+        }
+        let (width, height) = jpeg::size(file).ok_or(Error::Invalid("not a valid JPEG file"))?;
+        return Ok(PictResource {
+            data: pict::write_embedded(file, width, height)?,
+            new_palette: None,
+        });
+    }
+    let is_bmp = bmp::is_bmp(file);
+    let (mut picture, original) = if is_bmp {
+        (bmp::read(file)?, None)
+    } else {
+        png::read(file)?
+    };
     if cinemascope && picture.width != DOUBLE_WIDTH {
         return Err(Error::Invalid(
             "a Cinemascope picture must be 614 pixels wide",
@@ -147,7 +182,11 @@ pub(crate) fn from_png(
     }
     let data = match mode.unwrap_or(default) {
         PictureMode::Embed if !cinemascope => {
-            let file = png::without_original(file);
+            let file = if is_bmp {
+                png::write(&picture, None)?
+            } else {
+                png::without_original(file)
+            };
             pict::write_embedded(&file, picture.width, picture.height)?
         }
         _ => pict::write(&picture)?,
@@ -159,22 +198,6 @@ pub(crate) fn from_png(
             _ => None,
         },
     })
-}
-
-/// Size of a `clut` in the layout of the Windows 95 version.
-const WINDOWS_CLUT_SIZE: usize = 6 + 256 * 6;
-
-/// Writes a `clut` with a palette, in the same layout as the old one.
-pub(crate) fn write_clut(old: &[u8], palette: &[Color]) -> Vec<u8> {
-    let wide = |color: &Color| color.map(|value| [value; 2]).concat();
-    if old.len() == WINDOWS_CLUT_SIZE {
-        let mut clut = vec![1, 0, 0, 0, 0, 0];
-        clut.extend(palette.iter().flat_map(wide));
-        clut.resize(WINDOWS_CLUT_SIZE, 0);
-        clut
-    } else {
-        [&[0; 4][..], &pict::color_table(palette)].concat()
-    }
 }
 
 #[cfg(test)]

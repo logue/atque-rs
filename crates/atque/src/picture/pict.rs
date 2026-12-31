@@ -9,6 +9,8 @@ const QUICKTIME: u16 = 0x8200;
 /// Size of the parameters and the image description before the image.
 const QUICKTIME_HEADER_SIZE: usize = 68 + DESCRIPTION_SIZE;
 const DESCRIPTION_SIZE: usize = 86;
+/// Code of QuickTime for a high quality.
+const HIGH_QUALITY: [u8; 4] = [0, 0, 3, 0];
 
 const PICT: &str = "picture data";
 /// Version 2 of the format.
@@ -300,6 +302,18 @@ fn read_color_table(reader: &mut Reader) -> Result<Vec<Color>> {
     Ok(palette)
 }
 
+/// Reads a `clut` resource of Mac OS, which has a seed before the color table.
+pub(super) fn read_clut(resource: &[u8]) -> Result<Vec<Color>> {
+    read_color_table(&mut Reader {
+        data: resource,
+        position: 4,
+    })
+    .map_err(|error| match error {
+        Error::OutOfBounds(_) => Error::OutOfBounds("color table"),
+        error => error,
+    })
+}
+
 /// Writes what [`read_color_table`] reads.
 pub(super) fn color_table(palette: &[Color]) -> Vec<u8> {
     let last = palette.len().saturating_sub(1) as u16;
@@ -378,6 +392,9 @@ fn pack(data: &[u8]) -> Vec<u8> {
     packed
 }
 
+/// Size of what [`start`] writes.
+const START_SIZE: usize = 2 + 8 + 4 + 26 + 12;
+
 /// Writes the start of a resource: the frame, the header and the clipping region.
 fn start(frame: &[u8], bounds: &[u8]) -> Vec<u8> {
     let mut data = vec![0, 0];
@@ -392,13 +409,10 @@ fn start(frame: &[u8], bounds: &[u8]) -> Vec<u8> {
     data
 }
 
-/// Writes the end of a resource, and its size.
+/// Writes the end of a resource. The size at its start stays 0, as in real files.
 fn finish(mut data: Vec<u8>) -> Vec<u8> {
     data.resize(data.len().next_multiple_of(2), 0);
     data.extend([0, 0xFF]);
-    // The size field holds only the low 16 bits.
-    let size = data.len() as u16;
-    data[..2].copy_from_slice(&size.to_be_bytes());
     data
 }
 
@@ -412,8 +426,9 @@ fn rectangle(width: usize, height: usize) -> Result<Vec<u8>> {
 
 /// Writes the parameters and the description of a QuickTime image.
 ///
-/// The codec is `jpeg`, although the image is a PNG file: Aleph One accepts no
-/// other codec, but then tells the format by the content.
+/// The codec is always `jpeg`, even if the image is a PNG file: Aleph One accepts
+/// no other codec, but then tells the format by the content. The values are the
+/// same as in the files of the original Atque.
 fn quicktime_header(file_size: usize, width: usize, height: usize) -> Result<Vec<u8>> {
     let bounds = rectangle(width, height)?;
     let file_size = u32::try_from(file_size).map_err(|_| TOO_LARGE)?;
@@ -421,29 +436,44 @@ fn quicktime_header(file_size: usize, width: usize, height: usize) -> Result<Vec
     // The matrix that changes nothing.
     let matrix = [1 << 16, 0, 0, 0, 1 << 16, 0, 0, 0, 1 << 30];
     data.extend(matrix.map(u32::to_be_bytes).concat());
-    // No matte, and the transfer mode for copying.
-    data.extend([0; 4 + 8 + 2]);
+    // No matte, and the transfer mode for copying with dithering.
+    data.extend([0; 4 + 8]);
+    data.extend([0, 0x40]);
     data.extend(&bounds);
-    // Accuracy, and no mask.
-    data.extend([0; 4 + 4]);
+    data.extend(HIGH_QUALITY);
+    // No mask.
+    data.extend([0; 4]);
 
     data.extend((DESCRIPTION_SIZE as u32).to_be_bytes());
     data.extend(b"jpeg");
-    data.extend([0; 24]);
+    data.extend([0; 20]);
+    data.extend(HIGH_QUALITY);
     data.extend(&bounds[6..]);
     data.extend(&bounds[4..6]);
     data.extend([RESOLUTION, RESOLUTION].concat());
     data.extend(file_size.to_be_bytes());
     data.extend([0, 1]);
-    let mut name = [0; 32];
-    name[..4].copy_from_slice(b"\x03PNG");
-    data.extend(name);
+    // The name of the codec can be empty.
+    data.extend([0; 32]);
     // 32 bits, without a color table.
     data.extend([0, 32, 0xFF, 0xFF]);
     Ok(data)
 }
 
-/// Writes a resource that holds a PNG file.
+/// Returns the JPEG file in a resource, if [`write_embedded`] gives the same
+/// resource for it.
+pub(super) fn jpeg_file(resource: &[u8]) -> Option<&[u8]> {
+    let start = START_SIZE + 6 + QUICKTIME_HEADER_SIZE;
+    // The size of the opcode, which includes the header.
+    let size = u32::from_be_bytes(*resource.get(START_SIZE + 2..)?.first_chunk()?);
+    let end = (START_SIZE + 6).checked_add(usize::try_from(size).ok()?)?;
+    let file = resource.get(start..end)?;
+    let (width, height) = super::jpeg::size(file)?;
+    let copy = write_embedded(file, width, height).ok()?;
+    (copy == resource).then_some(file)
+}
+
+/// Writes a resource that holds a PNG or JPEG file.
 ///
 /// # Errors
 ///

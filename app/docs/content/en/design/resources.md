@@ -47,16 +47,16 @@ Offsets in the data have 24 bits, so a resource fork can hold only 16 MiB.
 
 ## Resource types
 
-| Type           | Content                                                                    | File from a split |
-| -------------- | -------------------------------------------------------------------------- | ----------------- |
-| `PICT`         | QuickDraw picture                                                          | `.png`, `.pct`    |
-| `pict`         | Windows 95: rectangle, i16 depth (8 or 16), raw pixels; colors from `clut` | `.bmp`            |
-| `clut`         | Color table                                                                | `.act`            |
-| `snd `         | Sound                                                                      | `.wav`            |
-| `TEXT`, `text` | Text; `text` in Windows 95                                                 | `.txt`            |
-| `term`         | Marathon 1 terminal text                                                   | `.txt`            |
-| `STR#`         | u16 count, then strings with a u8 length                                   | See the decisions |
-| All others     | Unknown                                                                    | `.bin`            |
+| Type           | Content                                                                    | File from a split      |
+| -------------- | -------------------------------------------------------------------------- | ---------------------- |
+| `PICT`         | QuickDraw picture                                                          | `.png`, `.jpg`, `.pct` |
+| `pict`         | Windows 95: rectangle, i16 depth (8 or 16), raw pixels; colors from `clut` | `.bmp`                 |
+| `clut`         | Color table                                                                | `.act`                 |
+| `snd `         | Sound                                                                      | `.wav`                 |
+| `TEXT`, `text` | Text; `text` in Windows 95                                                 | `.txt`                 |
+| `term`         | Marathon 1 terminal text                                                   | `.txt`                 |
+| `STR#`         | u16 count, then strings with a u8 length                                   | See the decisions      |
+| All others     | Unknown                                                                    | `.bin`                 |
 
 ### PICT
 
@@ -117,3 +117,7 @@ The sample rate is a 16.16 fixed point number at offset 8.
 - References are found by the offset in the type entry, not by assuming that they follow each other.
 - The limit of 16 MiB is checked with the sizes included. The original Atque checks for 32 MiB, which the 24-bit offsets cannot address.
 - `STR#` is written as UTF-8 text (`.txt`) with one string per line. Line breaks and backslashes inside a string are written as `\r`, `\n` and `\\`. The original Atque writes `STR#` as an unknown type (`.bin`), so it cannot merge this text. Only the text file is UTF-8: inside the scenario, Japanese strings stay in Shift_JIS, and merging converts them back. A string can have up to 255 bytes, which is 127 full-width characters; a longer one is an error that names the line. A `STR#` that cannot be converted is written unchanged as `.bin`, and the split reports it.
+- A JPEG file is stored unchanged in the QuickTime image of a `PICT`. A split writes it as `.jpg` only if a merge gives the same resource again.
+- A new `clut` has the Windows 95 layout in a WAD and the Mac OS layout in a resource fork.
+- A `.wav` file can have 8, 16, 24 or 32 bits, or 32-bit floating point samples. Those with more than 16 bits are stored with 16.
+- A WAV file cannot hold everything in a `snd `, such as a sample rate with a fraction. In that case it also holds the original resource in the chunk `aqSN`, which a merge uses if the samples have not changed. An edited sound keeps the exact rate.

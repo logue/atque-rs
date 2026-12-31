@@ -22,8 +22,8 @@ const CHUNK_FRAME: usize = 12;
 const DAMAGED: Error = Error::Invalid("not a valid PNG file");
 const TRANSPARENT: Error = Error::Invalid("a picture cannot have transparent pixels");
 
-/// Writes a PNG file that also keeps the original resource.
-pub(super) fn write(picture: &Picture, original: &[u8]) -> Result<Vec<u8>> {
+/// Writes a PNG file that can also keep the original resource.
+pub(super) fn write(picture: &Picture, original: Option<&[u8]>) -> Result<Vec<u8>> {
     const FAILED: Error = Error::TooLarge("size of the picture");
     let size = |length: usize| u32::try_from(length).map_err(|_| FAILED);
     let mut file = Vec::new();
@@ -41,9 +41,11 @@ pub(super) fn write(picture: &Picture, original: &[u8]) -> Result<Vec<u8>> {
         }
     };
     let mut writer = encoder.write_header().map_err(|_| FAILED)?;
+    if let Some(original) = original {
+        writer.write_chunk(ORIGINAL, original).map_err(|_| FAILED)?;
+    }
     writer
-        .write_chunk(ORIGINAL, original)
-        .and_then(|()| writer.write_image_data(pixels))
+        .write_image_data(pixels)
         .and_then(|()| writer.finish())
         .map_err(|_| FAILED)?;
     Ok(file)

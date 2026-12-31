@@ -15,9 +15,10 @@ use super::{
 };
 use crate::encoding::TextEncoding;
 use crate::macbinary::MacBinary;
+use crate::picture::{self, clut};
 use crate::resource::{Resource, ResourceFork};
 use crate::wad::{Chunk, Level, WadFile};
-use crate::{Error, Result, Tag, picture, terminal};
+use crate::{Error, Result, Tag, terminal};
 
 /// Names of the resources in the same folder.
 pub(super) const NAMES_FILE: &str = "Resource Names.txt";
@@ -327,6 +328,9 @@ struct AnyResource {
     id: i16,
     name: Option<Vec<u8>>,
     data: Vec<u8>,
+    /// A color table from a file, in the layout of the Windows 95 version. A
+    /// resource fork needs the layout of Mac OS.
+    is_new_table: bool,
 }
 
 impl AnyResource {
@@ -369,11 +373,11 @@ fn read_resources(
                 continue;
             };
             let is_picture = matches!(kind, Kind::Fixed(PICTURE));
-            let data = if is_picture && extension.eq_ignore_ascii_case("png") {
+            let data = if is_picture && is_picture_file(extension) {
                 unused.retain(|&other| other != id);
                 let picture = at(
                     path,
-                    picture::from_png(
+                    picture::from_file(
                         data,
                         cinemascope.contains(&id),
                         options.pictures,
@@ -387,16 +391,18 @@ fn read_resources(
             } else {
                 at(path, from_file(folder, extension, &kind, data, encoding))?
             };
+            let is_new_table = folder == "CLUT";
             resources.push(AnyResource {
                 kind,
                 id,
                 name: names.get(&id).cloned(),
                 data,
+                is_new_table,
             });
         }
     }
     if !unused.is_empty() {
-        let error = Error::Invalid("cinemascope lists a number without a .png picture");
+        let error = Error::Invalid("cinemascope lists a number without a picture file");
         return at(SETTINGS_FILE, Err(error));
     }
     // The color table of an edited picture must have the same colors.
@@ -404,10 +410,17 @@ fn read_resources(
         if let Kind::Fixed(COLOR_TABLE) = resource.kind
             && let Some(palette) = palettes.get(&resource.id)
         {
-            resource.data = picture::write_clut(&resource.data, palette);
+            resource.data = clut::with_palette(&resource.data, palette);
         }
     }
     Ok(resources)
+}
+
+/// Returns whether [`picture::from_file`] converts files with an extension.
+fn is_picture_file(extension: &str) -> bool {
+    ["png", "bmp", "jpg", "jpeg"]
+        .iter()
+        .any(|known| extension.eq_ignore_ascii_case(known))
 }
 
 /// Checks that no two resources have the same type and ID.
@@ -434,14 +447,20 @@ fn write_fork(resources: &[AnyResource]) -> Result<Vec<u8>> {
     }
     let mut resources: Vec<_> = resources
         .iter()
-        .map(|resource| Resource {
-            kind: resource.kind(Placement::Fork),
-            id: resource.id,
-            name: resource.name.clone(),
-            attributes: 0,
-            data: resource.data.clone(),
+        .map(|resource| {
+            Ok(Resource {
+                kind: resource.kind(Placement::Fork),
+                id: resource.id,
+                name: resource.name.clone(),
+                attributes: 0,
+                data: if resource.is_new_table {
+                    clut::to_mac(&resource.data)?
+                } else {
+                    resource.data.clone()
+                },
+            })
         })
-        .collect();
+        .collect::<Result<_>>()?;
     resources.sort_by_key(|resource| (resource.kind, resource.id));
     ResourceFork {
         attributes: 0,
