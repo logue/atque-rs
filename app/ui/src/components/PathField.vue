@@ -46,10 +46,10 @@ const choose = async () => {
 <template>
   <div class="path-field">
     <cds-text-input
+      :title="path"
+      :value.prop="path"
       readonly
       :label="label"
-      :value.prop="path"
-      :title="path"
       :helper-text="helper"
     />
     <cds-button kind="tertiary" size="md" @click="choose">

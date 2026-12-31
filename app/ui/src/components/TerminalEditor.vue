@@ -198,7 +198,7 @@ ja:
   block-size: 28rem;
   min-block-size: 12rem;
   overflow: hidden;
-  resize: vertical;
   border-block-end: 1px solid var(--cds-border-strong);
+  resize: vertical;
 }
 </style>

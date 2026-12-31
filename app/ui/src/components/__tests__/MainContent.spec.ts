@@ -122,6 +122,9 @@ describe('File dialogs', () => {
     expect(dialog.filters).toEqual(scenarios);
     await press(edit, 'Save as');
     expect(dialog).toMatchObject({ defaultPath: '/maps/A edited.sceA', filters: scenarios });
+
+    // Stops the delayed preview, which would run during another test.
+    content.unmount();
   });
 });
 

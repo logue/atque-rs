@@ -27,18 +27,18 @@ const { t } = useI18n();
   <div class="result" aria-live="polite">
     <cds-inline-notification
       v-if="error"
+      :title="t('failed')"
       open
       hide-close-button
       kind="error"
-      :title="t('failed')"
       :subtitle="error"
     />
     <template v-else-if="success">
       <cds-inline-notification
+        :title="success"
         open
         hide-close-button
         :kind="kind"
-        :title="success"
         :subtitle="path"
       />
       <cds-card v-if="warnings.length > 0">
@@ -52,13 +52,13 @@ const { t } = useI18n();
             <cds-structured-list-head>
               <cds-structured-list-header-row>
                 <cds-structured-list-header-cell>{{ t('level') }}</cds-structured-list-header-cell>
-                <cds-structured-list-header-cell>{{
-                  t('level_name')
-                }}</cds-structured-list-header-cell>
+                <cds-structured-list-header-cell>
+                  {{ t('level_name') }}
+                </cds-structured-list-header-cell>
                 <cds-structured-list-header-cell>{{ t('file') }}</cds-structured-list-header-cell>
-                <cds-structured-list-header-cell>{{
-                  t('message')
-                }}</cds-structured-list-header-cell>
+                <cds-structured-list-header-cell>
+                  {{ t('message') }}
+                </cds-structured-list-header-cell>
               </cds-structured-list-header-row>
             </cds-structured-list-head>
             <cds-structured-list-body>

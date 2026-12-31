@@ -84,10 +84,10 @@ const importMml = async () => {
         </div>
         <cds-inline-notification
           v-if="store.error"
+          :title="t('file_error')"
           open
           hide-close-button
           kind="error"
-          :title="t('file_error')"
           :subtitle="store.error"
         />
         <cds-inline-notification
@@ -164,17 +164,17 @@ ja:
     inline-size: 100%;
     block-size: $spacing-08;
     padding: $spacing-01;
-    cursor: pointer;
-    background: var(--cds-field);
     border: 1px solid var(--cds-border-strong);
+    background: var(--cds-field);
+    cursor: pointer;
 
     &:focus-visible {
       outline: 2px solid var(--cds-focus);
     }
 
     &:disabled {
-      cursor: not-allowed;
       border-color: var(--cds-border-subtle);
+      cursor: not-allowed;
     }
   }
 

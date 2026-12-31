@@ -429,11 +429,11 @@ ja:
     gap: $spacing-05;
     inline-size: 100%;
     padding: $spacing-02 $spacing-03;
+    border: none;
+    background: none;
     color: var(--cds-text-primary);
     text-align: start;
     cursor: pointer;
-    background: none;
-    border: none;
 
     &:hover {
       background: var(--cds-layer-hover);
