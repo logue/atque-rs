@@ -55,6 +55,7 @@ Marathon / Aleph One シナリオの分割・結合ユーティリティであ�
 | Lint / Format  | Oxlint + Oxfmt（`oxc.config.ts`）、Rust は `clippy` / `rustfmt`        |
 | 型チェック     | vize（`.vue` を含む）+ `tsc`                                           |
 | パッケージ管理 | pnpm workspace、Cargo workspace                                        |
+| CI             | GitHub Actions（PR と `main` で Windows / Linux / macOS のテスト）     |
 | リリース       | GitHub Actions（tauri-action）、Homebrew、Chocolatey                   |
 
 #### 構成の方針

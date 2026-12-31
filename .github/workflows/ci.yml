@@ -1,0 +1,115 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Checks whose result does not depend on the operating system.
+  frontend:
+    name: Frontend and docs
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # The pnpm version comes from `packageManager` in package.json.
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm run check
+
+      - run: pnpm run type-check
+        if: ${{ !cancelled() }}
+
+      - run: pnpm run test
+        if: ${{ !cancelled() }}
+
+      - run: pnpm run build:docs
+        if: ${{ !cancelled() }}
+
+  # The core library must not need an operating system.
+  wasm:
+    name: Rust format and Wasm
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+          targets: wasm32-unknown-unknown
+
+      - uses: swatinem/rust-cache@v2
+
+      - run: cargo fmt --all --check
+
+      - run: cargo build --locked -p atque --lib --no-default-features --target wasm32-unknown-unknown
+        if: ${{ !cancelled() }}
+
+  rust:
+    name: Rust and app (${{ matrix.platform }})
+    strategy:
+      fail-fast: false
+      matrix:
+        # The same systems as in release.yml.
+        platform: [macos-latest, ubuntu-22.04, windows-latest]
+    runs-on: ${{ matrix.platform }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - uses: swatinem/rust-cache@v2
+
+      - name: Install system libraries (Ubuntu)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf
+
+      - run: pnpm install --frozen-lockfile
+
+      # The Tauri crate refers to the built screen.
+      - run: pnpm --filter atque-ui build-only
+
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+      - run: cargo test --workspace --locked
+        if: ${{ !cancelled() }}
+
+      # A debug build without an installer shows that the app builds and links.
+      - run: pnpm run build:tauri --debug --no-bundle
+        if: ${{ !cancelled() }}

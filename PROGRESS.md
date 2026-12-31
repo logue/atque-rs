@@ -8,6 +8,7 @@ Milestones and progress updates. The tasks of each phase are in `PLAN.md` §4.
 - [x] コアクレート `crates/atque` を追加（中身は未実装）
 - [x] アプリのアイコンを差し替え（2026-12-31）
 - [x] ファイルフォーマットの仕様を `app/docs/content/<lang>/design/` に整理し、実データで照合（2026-12-30）
+- [x] Windows / Linux / macOS でテストとビルドを行う CI（2026-12-31）
 
 ## Phase 2: コア & `cli` feature の実装
 
