@@ -335,7 +335,7 @@ onUnmounted(() => {
 
 <i18n lang="yaml">
 en:
-  description: Edit the terminals of a scenario file without splitting it. Everything else in the file stays the same.
+  description: Edit the terminals of a scenario file without splitting it. Everything else in the file stays the same, except for the frame of pictures 614 pixels wide.
   scenario: Scenario file
   choose_scenario: Choose file
   encoding: Text encoding
@@ -360,7 +360,7 @@ en:
   discard: Discard
   cancel: Cancel
 ja:
-  description: シナリオファイルを分割せずに、ターミナルを編集します。ファイルのほかの部分は変わりません。
+  description: シナリオファイルを分割せずに、ターミナルを編集します。幅614ピクセルの画像の枠を除き、ファイルのほかの部分は変わりません。
   scenario: シナリオファイル
   choose_scenario: ファイルを選択
   encoding: 文字コード
