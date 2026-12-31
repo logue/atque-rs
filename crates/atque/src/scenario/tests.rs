@@ -508,3 +508,95 @@ fn a_comment_in_the_mml_sets_the_encoding() {
     assert_eq!(copy.warnings[0].path, PATH);
     assert!(text(&copy.files, "atque.toml").contains("encoding = \"shift-jis\""));
 }
+
+/// Returns the entries of the WAD in a scenario file.
+fn entries(file: &[u8]) -> Vec<Level> {
+    let container = MacBinary::parse(file).unwrap();
+    let data = container.map_or(file.to_vec(), |container| container.data_fork);
+    WadFile::parse(&data).unwrap().levels
+}
+
+#[test]
+fn editing_in_place_changes_only_one_terminal() {
+    for file in [mac_scenario(), windows_scenario()] {
+        let mut scenario = ScenarioFile::open(file.clone(), None).unwrap();
+        assert_eq!(scenario.encoding(), ShiftJis);
+        let levels = scenario.levels();
+        assert_eq!((levels[0].index, levels[0].name.as_str()), (0, "始まり"));
+
+        let level = levels.iter().find(|level| level.has_terminals).unwrap();
+        let original = scenario.terminals(level.index).unwrap().text;
+        let edited = original.replace("接続中", "切断\n完了");
+        assert_ne!(edited, original);
+        scenario.set_terminals(level.index, &edited).unwrap();
+        assert!(scenario.is_changed());
+        assert_eq!(scenario.terminals(level.index).unwrap().text, edited);
+
+        let new = scenario.to_bytes().unwrap();
+        let mut expected = entries(&file);
+        let mut changed = 0;
+        for (old, new) in expected.iter_mut().zip(entries(&new)) {
+            if old.index == level.index && old.chunk(Tag::MAP_INFO).is_some() {
+                let terminals = |level: &Level| level.chunk(Tag::TERMINAL).unwrap().to_vec();
+                assert_ne!(terminals(old), terminals(&new));
+                level::set_chunk(old, Tag::TERMINAL, terminals(&new));
+                changed += 1;
+            }
+            assert_eq!(*old, new);
+        }
+        assert_eq!(changed, 1);
+        let resources = |file: &[u8]| {
+            MacBinary::parse(file)
+                .unwrap()
+                .map(|container| container.resource_fork)
+        };
+        assert_eq!(resources(&new), resources(&file));
+
+        // Going back gives the original file, with the flags in the terminal.
+        scenario.set_terminals(level.index, &original).unwrap();
+        assert!(!scenario.is_changed());
+        assert_eq!(scenario.to_bytes().unwrap(), file);
+    }
+}
+
+#[test]
+fn terminals_can_be_added_in_place() {
+    let mut first = level(0, "Start", "Start");
+    first.chunks.retain(|chunk| chunk.tag != Tag::TERMINAL);
+    let file = wad(vec![first]).to_bytes().unwrap();
+    let mut scenario = ScenarioFile::open(file.clone(), None).unwrap();
+    assert!(!scenario.levels()[0].has_terminals);
+    assert_eq!(scenario.terminals(0).unwrap().text, "");
+    scenario.set_terminals(0, "").unwrap();
+    assert_eq!(scenario.to_bytes().unwrap(), file);
+
+    let text = ";\n#TERMINAL 0\n#INFORMATION\n新規\n#ENDTERMINAL 0\n";
+    scenario.set_terminals(0, text).unwrap();
+    let scenario = ScenarioFile::open(scenario.to_bytes().unwrap(), None).unwrap();
+    assert!(scenario.levels()[0].has_terminals);
+    assert_eq!(scenario.terminals(0).unwrap().text, text);
+}
+
+#[test]
+fn mistakes_leave_the_opened_terminals() {
+    let mut scenario = ScenarioFile::open(mac_scenario(), None).unwrap();
+    let text = scenario.terminals(0).unwrap().text;
+    let error = scenario.set_terminals(0, &text.replace("接続中", "😀"));
+    assert!(matches!(error, Err(Error::Unencodable { line: 4, .. })));
+    assert!(!scenario.is_changed());
+    assert!(scenario.set_terminals(5, &text).is_err());
+    assert!(scenario.terminals(5).is_err());
+}
+
+#[test]
+fn only_maps_with_distinct_levels_can_be_edited() {
+    let twice = wad(vec![level(1, "a", "a"), level(1, "b", "b")]);
+    for file in [
+        b"text".to_vec(),
+        wad(Vec::new()).to_bytes().unwrap(),
+        twice.to_bytes().unwrap(),
+    ] {
+        let result = ScenarioFile::open(file, None);
+        assert!(matches!(result, Err(Error::Invalid(_))));
+    }
+}

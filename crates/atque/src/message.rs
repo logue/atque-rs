@@ -272,6 +272,11 @@ fn japanese(text: &'static str) -> &'static str {
         "this version needs consecutive levels" => {
             "このバージョンのWADでは、レベルの番号を0からの連番にする必要があります。"
         }
+        "not a map for Marathon 2 or later" => {
+            "Marathon 2以降のマップではないため、ターミナルを編集できません。"
+        }
+        "no level with this number" => "この番号のレベルはありません。",
+        "two levels with the same number" => "同じ番号のレベルが2つあります。",
         "two parts with the same type and number" => "同じ種類と番号のデータが2つあります。",
         "unknown color depth of a picture" => "画像の色数の形式が不明です。",
         "unknown format of a sound" => "サウンドの形式が不明です。",

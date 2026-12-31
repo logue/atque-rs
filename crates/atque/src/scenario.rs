@@ -3,7 +3,10 @@
 //! Files are kept in memory, with paths relative to the scenario folder, so
 //! that this also works without a file system. The folder has the layout of the
 //! original Atque; see `app/docs/content/en/design/folder-layout.md`.
+//!
+//! [`ScenarioFile`] edits terminals in the scenario file itself instead.
 
+mod editor;
 mod level;
 mod merge;
 mod names;
@@ -14,6 +17,7 @@ mod split;
 use std::collections::BTreeMap;
 use std::fmt;
 
+pub use editor::{LevelInfo, ScenarioFile};
 pub use merge::merge;
 pub use split::split;
 

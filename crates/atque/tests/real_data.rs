@@ -14,7 +14,7 @@ use atque::encoding::TextEncoding;
 use atque::macbinary::MacBinary;
 use atque::media::liquid_types;
 use atque::resource::{Resource, ResourceFork, from_wad};
-use atque::scenario::{MergeOptions, PictureMode};
+use atque::scenario::{MergeOptions, PictureMode, ScenarioFile};
 use atque::wad::{WadFile, has_valid_checksum};
 use atque::{Error, Tag};
 use atque::{scenario, str_list, terminal};
@@ -363,16 +363,20 @@ fn real_scenarios_survive_split_and_merge() {
                 assert_eq!(new_wad.levels.len(), wad.levels.len());
                 for (level, new_level) in wad.levels.iter().zip(&new_wad.levels) {
                     let mut level = level.clone();
-                    // Some files have garbage after the NUL of a level name.
-                    let mut end = 8 + level.name().unwrap().len();
-                    // A name can end with half of a character.
-                    if TextEncoding::ShiftJis
-                        .decode(level.name().unwrap())
-                        .is_err()
-                    {
-                        end -= 1;
+                    // The files of a scenario folder have no level data; a merge
+                    // adds it.
+                    if level.directory_data.is_empty() {
+                        level.directory_data = new_level.directory_data.clone();
+                    } else {
+                        // Some files have garbage after the NUL of a level name.
+                        let name = level.name().unwrap();
+                        let mut end = 8 + name.len();
+                        // A name can end with half of a character.
+                        if TextEncoding::ShiftJis.decode(name).is_err() {
+                            end -= 1;
+                        }
+                        level.directory_data[end..].fill(0);
                     }
-                    level.directory_data[end..].fill(0);
                     assert!(
                         *new_level == level,
                         "{}: level {}",
@@ -383,5 +387,72 @@ fn real_scenarios_survive_split_and_merge() {
             }
             _ => assert!(new_data == data, "{}: data differs", path.display()),
         }
+    }
+}
+
+#[test]
+#[ignore = "needs ATQUE_TEST_DATA"]
+fn real_terminals_can_be_edited_in_place() {
+    for path in find(&["sceA"]) {
+        let file = fs::read(&path).unwrap();
+        let mut scenario = match ScenarioFile::open(file.clone(), None) {
+            Ok(scenario) => scenario,
+            Err(error) => {
+                println!("{}: {error}", path.display());
+                continue;
+            }
+        };
+        let parts = |file: &[u8]| match MacBinary::parse(file).unwrap() {
+            Some(container) => {
+                let wad = WadFile::parse(&container.data_fork).unwrap();
+                (wad, container.resource_fork, file[..83].to_vec())
+            }
+            None => (WadFile::parse(file).unwrap(), Vec::new(), Vec::new()),
+        };
+        let (wad, fork, header) = parts(&file);
+
+        let levels = scenario.levels();
+        let mut count = 0;
+        for info in levels.iter().filter(|level| level.has_terminals) {
+            let name = format!("{}, level {}", path.display(), info.index);
+            let original = scenario.terminals(info.index).unwrap().text;
+            // Adds a line to the first terminal.
+            let edited = original.replacen("#ENDTERMINAL", "追加\n#ENDTERMINAL", 1);
+            scenario.set_terminals(info.index, &edited).unwrap();
+            assert_eq!(
+                scenario.terminals(info.index).unwrap().text,
+                edited,
+                "{name}"
+            );
+            count += 1;
+
+            // Writing takes a while, so this checks only some levels alone.
+            if count % 20 == 1 {
+                let (new_wad, new_fork, new_header) = parts(&scenario.to_bytes().unwrap());
+                assert!(new_fork == fork && new_header == header, "{name}");
+                assert_eq!(new_wad.levels.len(), wad.levels.len());
+                for (old, new) in wad.levels.iter().zip(&new_wad.levels) {
+                    let mut old = old.clone();
+                    if old.index == info.index && old.chunk(Tag::MAP_INFO).is_some() {
+                        let position = |level: &atque::wad::Level| {
+                            let mut chunks = level.chunks.iter();
+                            chunks.position(|chunk| chunk.tag == Tag::TERMINAL).unwrap()
+                        };
+                        let (from, to) = (position(new), position(&old));
+                        assert!(old.chunks[to] != new.chunks[from], "{name}");
+                        old.chunks[to] = new.chunks[from].clone();
+                    }
+                    assert!(old == *new, "{name}: entry {} differs", new.index);
+                }
+            }
+            scenario.set_terminals(info.index, &original).unwrap();
+            assert!(!scenario.is_changed(), "{name}");
+        }
+        assert!(scenario.to_bytes().unwrap() == file);
+        println!(
+            "{}: {count} of {} levels edited",
+            path.display(),
+            levels.len()
+        );
     }
 }

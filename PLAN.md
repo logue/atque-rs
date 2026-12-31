@@ -89,7 +89,7 @@ atque-rs/
 │   │   │   ├── macbinary.rs      # MacBinary II
 │   │   │   ├── media.rs          # `medi` の種類の読み取り（書き換えはしない）
 │   │   │   ├── resource.rs       # リソースフォークと WAD 内のリソース
-│   │   │   ├── scenario.rs       # 分割と結合（scenario/ に設定、レベル、リソースの処理）
+│   │   │   ├── scenario.rs       # 分割と結合（scenario/ に設定、レベル、リソースの処理、結合済みファイルのターミナル編集）
 │   │   │   ├── str_list.rs       # `STR#` ⇄ UTF-8 テキスト
 │   │   │   ├── terminal.rs       # `term` ⇄ `.term.txt`（terminal/ に書式と行数計算）
 │   │   │   ├── tag.rs            # 4 文字のタグ（内部用）
@@ -266,6 +266,10 @@ Aleph One JP がゲーム内で使うフォントに合わせ、ターミナル�
 ### Phase 4: `wasm` feature & Web 版 Durandal Terminal Browser
 
 - [x] `picture/pict.rs`（単一ビットマップの `PICT` と `clut` の読み書き）を実装する。
+- [x] ターミナルエディタ用の API（`scenario::ScenarioFile`、`lint::check_text`）を実装する。結合済みのシナリオを開き、分割フォルダーを経由せずにターミナルだけを差し替える。
+  - 編集したレベルの `term` と WAD のチェックサム、位置情報だけが変わる。MacBinary のほかのヘッダー、リソースフォーク、ほかのチャンクは元のバイト列を保つ。
+  - 編集後も開いた時点の `term` と比べるため、テキストを元に戻せばバイト列も元に戻る。
+- [ ] プレビュー用に、ターミナルのグループ、書式、改行位置を構造化データで返す API と、`#PICT` の画像を番号で取り出す API を追加する。
 - [ ] `wasm` feature（`src/wasm.rs`）による同期 Wasm API を公開し、`packages/atque` から npm パッケージとして提供する。
 - [ ] logue/alephone の `build_fonts.py` に源ノ等幅サブセット4書体を AlephJPTerminal へ改名する処理を追加する（name テーブルの書き換えを含む）。
 - [ ] AlephJPTerminal 4書体を WOFF2 に変換し、OFL のライセンス文と一緒に `packages/terminal-viewer/fonts/` に置く（§3.4）。
