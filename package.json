@@ -59,7 +59,7 @@
     "oxlint": "^1.100.0",
     "oxlint-tsgolint": "^7.1.2000",
     "rimraf": "^6.1.7",
-    "rstack": "^0.10.3",
+    "rstack": "^0.11.0",
     "typescript": "^7.1.2",
     "zod": "^4.6.7"
   },
