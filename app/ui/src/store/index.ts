@@ -4,9 +4,10 @@ import piniaPluginPersistedstate from 'pinia-plugin-persistedstate';
 // Pinia Stores
 import { useConfigStore } from '@/store/ConfigStore';
 import { useGlobalStore } from '@/store/GlobalStore';
+import { useTerminalColorStore } from '@/store/TerminalColorStore';
 
 /** Pinia Store */
 const pinia: Pinia = createPinia();
 pinia.use(piniaPluginPersistedstate);
 
-export { pinia, useConfigStore, useGlobalStore };
+export { pinia, useConfigStore, useGlobalStore, useTerminalColorStore };

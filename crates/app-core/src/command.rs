@@ -17,6 +17,7 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
 
 use crate::files::{self, FileError};
+use crate::settings::{self, Colors, LoadedColors, TerminalColors};
 
 /// Text encodings that the frontend can choose.
 #[derive(Debug, Clone, Copy, Deserialize)]
@@ -141,8 +142,6 @@ pub struct OpenedScenario {
     encoding: &'static str,
     /// Message about the encoding, if it needs attention
     warning: Option<String>,
-    /// Colors of the text for `$C0` to `$C7`, as in CSS
-    colors: Vec<String>,
     /// Its levels
     levels: Vec<LevelEntry>,
 }
@@ -462,15 +461,85 @@ pub async fn save_terminals(
     .await
 }
 
+/// Returns the text colors of the settings file and those to choose from.
+///
+/// # Arguments
+/// * `locale` - Language of the error
+/// * `app` - Tauri application handle
+///
+/// # Errors
+/// The message to show if the system has no folder for settings. A file that
+/// cannot be read is reported in the result instead, with the default colors.
+#[tauri::command]
+pub async fn load_terminal_colors(locale: Locale, app: AppHandle) -> Result<LoadedColors, String> {
+    let path = settings_path(&app)?;
+    blocking(move || Ok(settings::load(&path, locale.into()))).await
+}
+
+/// Stores the text colors in the settings file.
+///
+/// # Arguments
+/// * `colors` - Colors to store
+/// * `locale` - Language of errors
+/// * `app` - Tauri application handle
+///
+/// # Errors
+/// The message to show if the file cannot be written.
+#[tauri::command]
+pub async fn save_terminal_colors(
+    colors: TerminalColors,
+    locale: Locale,
+    app: AppHandle,
+) -> Result<(), String> {
+    let path = settings_path(&app)?;
+    blocking(move || settings::save(&path, colors, locale.into())).await
+}
+
+/// Replaces the colors that an MML file sets. Nothing is stored.
+///
+/// # Arguments
+/// * `path` - Path of the MML file
+/// * `colors` - Colors for those that the file does not set
+/// * `locale` - Language of errors
+///
+/// # Returns
+/// `None` if the file sets no text color
+///
+/// # Errors
+/// The message to show if the file cannot be read.
+#[tauri::command]
+pub async fn import_terminal_colors(
+    path: PathBuf,
+    colors: Colors,
+    locale: Locale,
+) -> Result<Option<Colors>, String> {
+    blocking(move || settings::import(&path, &colors, locale.into())).await
+}
+
+/// Returns the path of the settings file.
+fn settings_path(app: &AppHandle) -> Result<PathBuf, String> {
+    let folder = app.path().app_config_dir();
+    Ok(folder
+        .map_err(|error| error.to_string())?
+        .join(settings::FILE))
+}
+
+/// Runs work on a thread where it blocks nothing else.
+async fn blocking<T: Send + 'static>(
+    work: impl FnOnce() -> Result<T, String> + Send + 'static,
+) -> Result<T, String> {
+    tauri::async_runtime::spawn_blocking(work)
+        .await
+        .unwrap_or_else(|error| Err(error.to_string()))
+}
+
 /// Runs work on the edited scenario on a thread where it blocks nothing else.
 /// Unlike [`run`], this does not log anything, as it happens while typing.
 async fn edit<T: Send + 'static>(
     app: AppHandle,
     work: impl FnOnce(&Editor) -> Result<T, String> + Send + 'static,
 ) -> Result<T, String> {
-    tauri::async_runtime::spawn_blocking(move || work(app.state::<Editor>().inner()))
-        .await
-        .unwrap_or_else(|error| Err(error.to_string()))
+    blocking(move || work(app.state::<Editor>().inner())).await
 }
 
 /// Runs slow work on a thread where it blocks nothing else, and logs its end.
@@ -479,9 +548,7 @@ async fn run<T: Send + 'static>(
     name: &str,
     work: impl FnOnce() -> Result<T, String> + Send + 'static,
 ) -> Result<T, String> {
-    let result = tauri::async_runtime::spawn_blocking(work)
-        .await
-        .unwrap_or_else(|error| Err(error.to_string()));
+    let result = blocking(work).await;
     match &result {
         Ok(_) => send_log_with_handle(&app, LogLevel::Info, &format!("{name} finished")),
         Err(error) => {
@@ -583,34 +650,10 @@ fn open(
     let opened = OpenedScenario {
         encoding: Encoding::name(scenario.encoding()),
         warning: scenario.warning().map(|warning| warning.message(language)),
-        colors: text_colors(path),
         levels: levels.collect(),
     };
     *editor.lock() = Some(scenario);
     Ok(opened)
-}
-
-/// Returns the text colors of a scenario as CSS colors.
-///
-/// They come from the MML files in the `Scripts` folder, which is next to the
-/// scenario or, if that is in a folder for data, next to that folder.
-fn text_colors(scenario: &Path) -> Vec<String> {
-    let folders = scenario.ancestors().skip(1).take(2);
-    let folder = folders
-        .map(|folder| folder.join("Scripts"))
-        .find(|folder| folder.is_dir());
-    // The colors are no reason not to edit the text.
-    let files = folder.and_then(|folder| files::read_folder(&folder).ok());
-    let scripts: Vec<_> = files
-        .iter()
-        .flatten()
-        .filter(|(path, _)| path.to_lowercase().ends_with(".mml"))
-        .map(|(_, data)| String::from_utf8_lossy(data))
-        .collect();
-    terminal::text_colors(scripts.iter().map(|script| script.as_ref()))
-        .iter()
-        .map(|[red, green, blue]| format!("#{red:02x}{green:02x}{blue:02x}"))
-        .collect()
 }
 
 /// Does something with the opened scenario.
@@ -847,22 +890,6 @@ mod tests {
         assert!(fs::read(&old).unwrap() == scenario());
         let opened = open(&editor, &new, None, Language::Japanese).unwrap();
         assert!(opened.levels[0].has_terminals);
-        fs::remove_dir_all(dir).unwrap();
-    }
-
-    #[test]
-    fn text_colors_come_from_the_scripts() {
-        let dir = folder("colors");
-        let scenario = dir.join("Data/a.sceA");
-        assert_eq!(text_colors(&scenario)[5], "#ffe700");
-        fs::create_dir_all(dir.join("Data")).unwrap();
-        fs::create_dir(dir.join("Scripts")).unwrap();
-        let mml = "<interface><color index=\"23\" red=\"0\" green=\"0\" blue=\"1\"/></interface>";
-        fs::write(dir.join("Scripts/Terminals.mml"), mml).unwrap();
-        assert_eq!(text_colors(&scenario)[5], "#0000ff");
-        // The nearest folder is the one of the scenario.
-        fs::create_dir(dir.join("Data/Scripts")).unwrap();
-        assert_eq!(text_colors(&scenario)[5], "#ffe700");
         fs::remove_dir_all(dir).unwrap();
     }
 

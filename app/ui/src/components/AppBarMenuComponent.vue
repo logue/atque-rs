@@ -5,11 +5,13 @@ import { useI18n } from 'vue-i18n';
 import Asleep20 from '@carbon/icons/es/asleep/20.js';
 import Information20 from '@carbon/icons/es/information/20.js';
 import Light20 from '@carbon/icons/es/light/20.js';
+import Settings20 from '@carbon/icons/es/settings/20.js';
 
 import { useConfigStore } from '@/store';
 
 import LocaleSelector from './LocaleSelector.vue';
 import AboutDialog from './modals/AboutDialog.vue';
+import SettingsDialog from './modals/SettingsDialog.vue';
 
 const { t } = useI18n();
 /** Config Store */
@@ -17,6 +19,8 @@ const configStore = useConfigStore();
 
 /** About dialog visibility */
 const aboutOpen = ref(false);
+/** Settings dialog visibility */
+const settingsOpen = ref(false);
 </script>
 
 <template>
@@ -24,6 +28,10 @@ const aboutOpen = ref(false);
     <!-- About -->
     <cds-header-global-action :tooltip-text="t('about')" @click="aboutOpen = true">
       <cds-icon slot="icon" :icon.prop="Information20" :size.prop="20" />
+    </cds-header-global-action>
+    <!-- Settings -->
+    <cds-header-global-action :tooltip-text="t('settings')" @click="settingsOpen = true">
+      <cds-icon slot="icon" :icon.prop="Settings20" :size.prop="20" />
     </cds-header-global-action>
     <!-- Locale Menu -->
     <locale-selector />
@@ -39,6 +47,7 @@ const aboutOpen = ref(false);
     <!-- Outside the header, which always uses the dark theme. -->
     <teleport to="body">
       <about-dialog v-model:open="aboutOpen" />
+      <settings-dialog v-model:open="settingsOpen" />
     </teleport>
   </div>
 </template>
@@ -46,9 +55,11 @@ const aboutOpen = ref(false);
 <i18n lang="yaml">
 en:
   about: About this application
+  settings: Settings
   toggle_dark_mode_btn: Toggle Dark Mode
 ja:
   about: このアプリケーションについて
+  settings: 設定
   toggle_dark_mode_btn: ダークモード切り替え
 </i18n>
 

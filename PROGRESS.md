@@ -31,6 +31,7 @@ Milestones and progress updates. The tasks of each phase are in `PLAN.md` §4.
 - [x] 警告とエラーの日本語化（2026-12-31。CLI は英語のまま）
 - [x] タブとボタンのアイコン（2026-12-31）
 - [x] ターミナルの編集画面（2026-12-31。分割せずに編集し、プレビューと検査の結果を見ながら保存できる。CodeMirror による構文の色分けと検索、置換に対応）
+- [x] ターミナルの文字色の設定画面（2026-12-31。`settings.toml` に保存）
 
 ## Phase 3: 日本語エンコーディング & AI 翻訳パイプライン統合
 

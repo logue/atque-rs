@@ -36,8 +36,6 @@ export interface OpenedScenario {
   encoding: Encoding;
   /** Message about the encoding, or null. */
   warning: string | null;
-  /** Colors of the text for `$C0` to `$C7`, which the MML of the scenario can change. */
-  colors: string[];
   /** Its levels, in the order of the file. */
   levels: {
     /** Number of the level. */
@@ -98,6 +96,27 @@ export interface Picture {
   height: number;
   /** Whether the game draws it beyond its frame, which has half of the width. */
   cinemascope: boolean;
+}
+
+/** Sets of text colors for terminals. */
+export type ColorScheme = 'marathon' | 'rubicon' | 'custom';
+
+/** Text colors in the settings file. Each list has `$C0` to `$C7` as `#rrggbb`. */
+export interface TerminalColors {
+  /** Set in use. */
+  scheme: ColorScheme;
+  /** Colors of the user. */
+  custom: string[];
+}
+
+/** Stored text colors and those to choose from. */
+export interface LoadedColors extends TerminalColors {
+  /** Colors of Marathon. */
+  marathon: string[];
+  /** Colors of Marathon RubiconX. */
+  rubicon: string[];
+  /** Why the settings file cannot be used, or null. */
+  error: string | null;
 }
 
 /** What a merge wrote. */
@@ -255,13 +274,53 @@ export function useAppCommands() {
     });
   };
 
+  /**
+   * Fetches the text colors in the settings file.
+   *
+   * @returns The colors, or the default ones and an error.
+   * @throws The message of the backend, as a string.
+   */
+  const loadTerminalColors = async (): Promise<LoadedColors> => {
+    return await invoke<LoadedColors>('load_terminal_colors', { locale: i18n.global.locale.value });
+  };
+
+  /**
+   * Stores the text colors in the settings file.
+   *
+   * @param colors Colors to store.
+   * @returns A promise that resolves when the file is written.
+   * @throws The message of the backend in the language of the UI, as a string.
+   */
+  const saveTerminalColors = async (colors: TerminalColors): Promise<void> => {
+    await invoke('save_terminal_colors', { colors, locale: i18n.global.locale.value });
+  };
+
+  /**
+   * Replaces the text colors that an MML file sets. Nothing is stored.
+   *
+   * @param path Path of the MML file.
+   * @param colors Colors for those that the file does not set.
+   * @returns The new colors, or null if the file sets none.
+   * @throws The message of the backend in the language of the UI, as a string.
+   */
+  const importTerminalColors = async (path: string, colors: string[]): Promise<string[] | null> => {
+    return await invoke<string[] | null>('import_terminal_colors', {
+      path,
+      colors,
+      locale: i18n.global.locale.value
+    });
+  };
+
   return {
     getAppVersion,
+    importTerminalColors,
     lintTerminals,
+    loadTerminalColors,
     mergeScenario,
     openTerminals,
     previewTerminals,
     readTerminals,
+    saveTerminalColors,
     saveTerminals,
     splitScenario,
     terminalPicture
