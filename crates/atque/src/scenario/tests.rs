@@ -600,3 +600,71 @@ fn only_maps_with_distinct_levels_can_be_edited() {
         assert!(matches!(result, Err(Error::Invalid(_))));
     }
 }
+
+#[test]
+fn terminal_pictures_are_found_like_in_the_game() {
+    // One color for each picture, to tell them apart.
+    let pict = |color: u8| {
+        let bitmap: Vec<u8> = [
+            &b"BM"[..],
+            &[0; 8],
+            &[
+                54, 0, 0, 0, 40, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 24, 0,
+            ],
+            &[0; 24],
+            &[color, color, color, 0],
+        ]
+        .concat();
+        crate::picture::from_file(&bitmap, false, None, PictureMode::Legacy)
+            .unwrap()
+            .data
+    };
+    let entry = |index, data| Level {
+        index,
+        directory_data: vec![0; 74],
+        chunks: vec![Chunk::new(resources::PICTURE, data)],
+    };
+    let mut first = level(0, "Start", "Start");
+    first.chunks.push(Chunk::new(resources::PICTURE, pict(1)));
+    let levels = vec![
+        first,
+        entry(5, pict(2)),
+        entry(6, pict(3)),
+        entry(10006, pict(4)),
+        entry(7, pict(5)),
+        entry(8, vec![0; 20]),
+    ];
+    let fork = ResourceFork {
+        attributes: 0,
+        resources: vec![resource(b"PICT", 7, None, &pict(6))],
+    };
+    let file = MacBinary {
+        data_fork: wad(levels).to_bytes().unwrap(),
+        resource_fork: fork.to_bytes().unwrap(),
+        ..MacBinary::default()
+    };
+    let scenario = ScenarioFile::open(file.to_bytes().unwrap(), None).unwrap();
+    for (id, color) in [(0, 1), (5, 2), (6, 4), (10006, 4), (7, 6)] {
+        let image = scenario.picture(id).unwrap().unwrap();
+        assert_eq!((image.width, image.height), (1, 1));
+        assert_eq!(image.format, ImageFormat::Png);
+        let expected = crate::picture::to_image(&pict(color)).unwrap();
+        assert_eq!(image, expected, "{id}");
+    }
+    assert_eq!(scenario.picture(9), Ok(None));
+    assert_eq!(scenario.picture(i16::MAX), Ok(None));
+    assert!(scenario.picture(8).is_err());
+}
+
+#[test]
+fn layouts_follow_the_edits() {
+    let mut scenario = ScenarioFile::open(mac_scenario(), None).unwrap();
+    let text = scenario.terminals(0).unwrap().text;
+    scenario
+        .set_terminals(0, &text.replace("接続中", "切断"))
+        .unwrap();
+    let layout = scenario.terminal_layout(0).unwrap();
+    assert_eq!(layout.len(), 2);
+    assert_eq!(layout[0].groups[0].lines[0][0].text, "切断");
+    assert!(scenario.terminal_layout(5).is_err());
+}

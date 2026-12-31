@@ -2,14 +2,16 @@
 
 use std::collections::BTreeMap;
 
-use super::Warning;
 use super::level::{name_in_map_info, set_chunk};
 use super::names::{decode_for_file, without_cut_character};
+use super::resources::PICTURE;
 use super::split::{find_encoding, read_map};
+use super::{PictureImage, Warning};
 use crate::encoding::TextEncoding;
 use crate::macbinary::{MacBinary, replace_data_fork};
-use crate::resource::{ResourceFork, from_wad};
-use crate::terminal::{self, TerminalText};
+use crate::picture;
+use crate::resource::{Resource, ResourceFork, from_wad};
+use crate::terminal::{self, TerminalLayout, TerminalText};
 use crate::wad::{Level, WadFile};
 use crate::{Error, Result, Tag};
 
@@ -49,6 +51,8 @@ pub struct ScenarioFile {
     in_container: bool,
     /// The levels as they were opened.
     wad: WadFile,
+    /// Pictures in the resource fork. Others are in the WAD.
+    pictures: Vec<Resource>,
     encoding: TextEncoding,
     warning: Option<Warning>,
     /// New `term` chunks by level. Those equal to the original are left out.
@@ -86,12 +90,16 @@ impl ScenarioFile {
         }
 
         let mut resources = ResourceFork::parse(resource_fork)?.resources;
+        let fork_count = resources.len();
         resources.extend(from_wad(&wad));
         let (encoding, warning) = find_encoding(encoding, &wad.levels, &resources);
+        resources.truncate(fork_count);
+        resources.retain(|resource| resource.kind == PICTURE);
         Ok(Self {
             in_container: container.is_some(),
             file,
             wad,
+            pictures: resources,
             encoding,
             warning,
             edits: BTreeMap::new(),
@@ -145,6 +153,58 @@ impl ScenarioFile {
     pub fn terminals(&self, index: i16) -> Result<TerminalText> {
         let chunk = self.chunk(self.level(index)?).unwrap_or_default();
         terminal::to_text(chunk, self.encoding)
+    }
+
+    /// Returns what the terminals of a level show, with the edits so far.
+    ///
+    /// # Arguments
+    ///
+    /// * `index` - Number of the level.
+    ///
+    /// # Errors
+    ///
+    /// Fails if there is no such level, or like [`terminal::layout`].
+    pub fn terminal_layout(&self, index: i16) -> Result<Vec<TerminalLayout>> {
+        let chunk = self.chunk(self.level(index)?).unwrap_or_default();
+        terminal::layout(chunk, self.encoding)
+    }
+
+    /// Returns a picture that a terminal shows.
+    ///
+    /// Like Aleph One, this prefers the versions with more colors, whose numbers
+    /// are 20000 or 10000 higher.
+    ///
+    /// # Arguments
+    ///
+    /// * `id` - Number of the picture, as in `#PICT 10007`.
+    ///
+    /// # Returns
+    ///
+    /// The picture, or `None` if the scenario file does not have it. Aleph One
+    /// then looks for it in plugins and the shapes file.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the picture is damaged, or is not a single bitmap.
+    pub fn picture(&self, id: i16) -> Result<Option<PictureImage>> {
+        [20000, 10000, 0]
+            .into_iter()
+            .filter_map(|offset| self.picture_resource(id.checked_add(offset)?))
+            .next()
+            .map(picture::to_image)
+            .transpose()
+    }
+
+    /// Finds the data of a picture by its exact number.
+    fn picture_resource(&self, id: i16) -> Option<&[u8]> {
+        let in_fork = self.pictures.iter().find(|resource| resource.id == id);
+        in_fork
+            .map(|resource| resource.data.as_slice())
+            .or_else(|| {
+                // Some levels share their entry with a picture of the same number.
+                let mut entries = self.wad.levels.iter();
+                entries.find(|entry| entry.index == id)?.chunk(PICTURE)
+            })
     }
 
     /// Replaces the terminals of a level.

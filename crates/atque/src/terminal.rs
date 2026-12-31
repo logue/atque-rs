@@ -5,7 +5,10 @@
 //! original bytes of every terminal whose text has not changed.
 
 mod layout;
+mod preview;
 pub(crate) mod text;
+
+pub use preview::{GroupKind, GroupLayout, Placement, TerminalLayout, TextRun, layout};
 
 use crate::bytes::array;
 use crate::encoding::TextEncoding;
@@ -299,6 +302,26 @@ impl Terminal {
         Ok(bytes)
     }
 
+    /// Returns the style of each byte in the text of a group.
+    fn styles(&self, group: &Group) -> Vec<Style> {
+        let mut styles = vec![Style::default(); group.length];
+        for change in &self.changes {
+            if let Some(offset) = change.position.checked_sub(group.start)
+                && let Some(rest) = styles.get_mut(offset..)
+            {
+                rest.fill(change.style);
+            }
+        }
+        styles
+    }
+
+    /// Returns the text of a group without the NUL at its end.
+    fn shown_text(&self, group: &Group) -> &[u8] {
+        let text = &self.text[group.start..group.start + group.length];
+        let end = text.iter().rposition(|&byte| byte != 0);
+        &text[..end.map_or(0, |last| last + 1)]
+    }
+
     /// Returns what a player sees, without values that make no difference.
     fn meaning(&self) -> (&[u8], Vec<GroupMeaning>) {
         let groups = self
@@ -306,14 +329,7 @@ impl Terminal {
             .iter()
             .map(|group| {
                 let argument = text::has_argument(group.kind).then_some(group.argument);
-                let mut styles = vec![Style::default(); group.length];
-                for change in &self.changes {
-                    if let Some(offset) = change.position.checked_sub(group.start)
-                        && let Some(rest) = styles.get_mut(offset..)
-                    {
-                        rest.fill(change.style);
-                    }
-                }
+                let mut styles = self.styles(group);
                 // The last byte is the NUL, which is not drawn.
                 styles.pop();
                 (

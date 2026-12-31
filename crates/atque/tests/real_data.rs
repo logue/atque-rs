@@ -15,6 +15,7 @@ use atque::macbinary::MacBinary;
 use atque::media::liquid_types;
 use atque::resource::{Resource, ResourceFork, from_wad};
 use atque::scenario::{MergeOptions, PictureMode, ScenarioFile};
+use atque::terminal::GroupKind;
 use atque::wad::{WadFile, has_valid_checksum};
 use atque::{Error, Tag};
 use atque::{scenario, str_list, terminal};
@@ -453,6 +454,81 @@ fn real_terminals_can_be_edited_in_place() {
             "{}: {count} of {} levels edited",
             path.display(),
             levels.len()
+        );
+    }
+}
+
+#[test]
+#[ignore = "needs ATQUE_TEST_DATA"]
+fn real_terminals_can_be_shown() {
+    for path in find(&["sceA"]) {
+        let Ok(scenario) = ScenarioFile::open(fs::read(&path).unwrap(), None) else {
+            continue;
+        };
+        // Files of a scenario folder have their pictures elsewhere.
+        if scenario.levels().len() == 1 {
+            continue;
+        }
+        let (mut lines, mut compared, mut pictures) = (0, 0, BTreeMap::new());
+        for info in scenario.levels() {
+            let name = format!("{}, level {}", path.display(), info.index);
+            let text = scenario.terminals(info.index).unwrap().text;
+            let terminals = scenario.terminal_layout(info.index).unwrap();
+            // The lines have all characters of the text, apart from the codes.
+            let mut shown = String::new();
+            for (terminal, number) in terminals.iter().zip(0..) {
+                for group in &terminal.groups {
+                    lines += group.lines.len();
+                    let runs = group.lines.iter().flatten();
+                    shown.extend(runs.map(|run| run.text.as_str()));
+                    if let (GroupKind::Picture | GroupKind::Logon | GroupKind::Logoff, Some(id)) =
+                        (group.kind, group.argument)
+                    {
+                        let place = format!("level {} terminal {number}", info.index);
+                        pictures.entry(id).or_insert(place);
+                    }
+                }
+            }
+            let body: String = text
+                .lines()
+                .filter(|line| !line.starts_with(';') && !line.starts_with('#'))
+                .collect();
+            let mut plain = String::new();
+            let mut rest = body.as_str();
+            while let Some(first) = rest.chars().next() {
+                let mut code = rest.chars().skip(1);
+                let length = match (first, code.next(), code.next()) {
+                    ('$', Some('C'), Some('0'..='7')) => 3,
+                    ('$', Some('B' | 'b' | 'I' | 'i' | 'U' | 'u'), _) => 2,
+                    _ => {
+                        plain.push(first);
+                        first.len_utf8()
+                    }
+                };
+                rest = &rest[length..];
+            }
+            // Lines such as #INFOMATION are text, but the filter drops them.
+            if !shown.contains('#') && !shown.contains(';') {
+                assert!(shown == plain, "{name}");
+                compared += 1;
+            }
+        }
+        let mut wide = 0;
+        for (id, place) in &pictures {
+            match scenario.picture(*id) {
+                Ok(Some(image)) => {
+                    assert!(image.width > 0 && !image.data.is_empty());
+                    wide += usize::from(image.width == 614);
+                }
+                Ok(None) => println!("  no picture {id} ({place})"),
+                Err(error) => println!("  picture {id} ({place}): {error}"),
+            }
+        }
+        println!(
+            "{}: {lines} lines and {} pictures shown, {wide} with 614 pixels; \
+             text of {compared} levels compared",
+            path.display(),
+            pictures.len()
         );
     }
 }

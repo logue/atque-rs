@@ -6,7 +6,7 @@ use crate::encoding::TextEncoding;
 use crate::{Error, Result};
 
 /// Group flag: the picture is on the right.
-const RIGHT: i16 = 0x0001;
+pub(super) const RIGHT: i16 = 0x0001;
 /// Group flag: the picture is in the center, without text.
 pub(super) const CENTER: i16 = 0x0002;
 
@@ -120,10 +120,7 @@ fn write_body(
     encoding: TextEncoding,
     out: &mut String,
 ) -> Result<()> {
-    let mut end = group.start + group.length;
-    while end > group.start && terminal.text[end - 1] == 0 {
-        end -= 1;
-    }
+    let end = group.start + terminal.shown_text(group).len();
     let mut changes = terminal
         .changes
         .iter()

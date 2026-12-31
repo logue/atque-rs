@@ -1,6 +1,6 @@
-//! Number of lines that the text of a group takes up in the game.
+//! Lines that the text of a group takes up in the game.
 //!
-//! The games calculate it themselves in single-player games and use the stored
+//! The games calculate their number themselves in single-player games and use the stored
 //! number only in network games.
 
 use super::Group;
@@ -19,24 +19,48 @@ const HALF_WIDTH: u32 = 307;
 /// * `text` - Text of the group, up to the NUL.
 /// * `encoding` - Encoding of the text.
 pub(super) fn line_count(group: &Group, text: &[u8], encoding: TextEncoding) -> i16 {
-    let lines = match group.kind {
-        1..=3 => 0,
-        4 => count(text, FULL_WIDTH, encoding),
-        8 | 12 if group.flags & super::text::CENTER == 0 => count(text, HALF_WIDTH, encoding),
-        _ => 1,
+    let lines = match (group.kind, width(group)) {
+        (1..=3, _) => 0,
+        (_, None) => 1,
+        (_, Some(width)) => wrap(text, width, encoding).count(),
     };
     i16::try_from(lines).unwrap_or(i16::MAX)
 }
 
-/// Counts the lines of text that is wrapped to a width.
-fn count(text: &[u8], width: u32, encoding: TextEncoding) -> usize {
-    let mut lines = 0;
-    let mut rest = text;
-    while !rest.is_empty() {
-        rest = &rest[line_length(rest, width, encoding)..];
-        lines += 1;
+/// Returns the length of each line of a group in bytes, with its line end.
+///
+/// # Arguments
+///
+/// The same as for [`line_count`].
+pub(super) fn line_lengths<'a>(
+    group: &Group,
+    text: &'a [u8],
+    encoding: TextEncoding,
+) -> impl Iterator<Item = usize> + use<'a> {
+    // The games do not wrap the text of other groups.
+    wrap(text, width(group).unwrap_or(u32::MAX), encoding)
+}
+
+/// Returns the width that the text of a group is wrapped to, if it is wrapped.
+fn width(group: &Group) -> Option<u32> {
+    match group.kind {
+        4 => Some(FULL_WIDTH),
+        8 | 12 if group.flags & super::text::CENTER == 0 => Some(HALF_WIDTH),
+        _ => None,
     }
-    lines
+}
+
+/// Wraps text to a width, and returns the length of each line in bytes.
+fn wrap(text: &[u8], width: u32, encoding: TextEncoding) -> impl Iterator<Item = usize> + use<'_> {
+    let mut rest = text;
+    std::iter::from_fn(move || {
+        if rest.is_empty() {
+            return None;
+        }
+        let length = line_length(rest, width, encoding);
+        rest = &rest[length..];
+        Some(length)
+    })
 }
 
 /// Returns the length of the first line in bytes, which is at least 1.
@@ -106,7 +130,11 @@ mod tests {
             ),
         ] {
             let bytes = encoding.encode(&text).unwrap();
-            assert_eq!(count(&bytes, HALF_WIDTH, encoding), expected, "{text}");
+            assert_eq!(
+                wrap(&bytes, HALF_WIDTH, encoding).count(),
+                expected,
+                "{text}"
+            );
         }
     }
 }

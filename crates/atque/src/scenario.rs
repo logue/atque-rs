@@ -21,6 +21,8 @@ pub use editor::{LevelInfo, ScenarioFile};
 pub use merge::merge;
 pub use split::split;
 
+pub use crate::picture::{ImageFormat, PictureImage};
+
 use crate::encoding::TextEncoding;
 use crate::{Error, Result};
 
