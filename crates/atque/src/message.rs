@@ -231,7 +231,9 @@ fn japanese(text: &'static str) -> &'static str {
 
         // Things that a split loses
         "flags in the directory" => "ディレクトリのフラグ",
-        "the incomplete character at the end of the name" => "名前の末尾にある、途中で切れた文字",
+        "the incomplete character at the end of the name in the level selection" => {
+            "レベル選択画面での名前の末尾にある、途中で切れた文字"
+        }
         "the name in the level selection" => "レベル選択画面での名前",
         "the name of the resource" => "リソースの名前",
 

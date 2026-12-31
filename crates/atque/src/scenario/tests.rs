@@ -183,13 +183,13 @@ fn files_have_the_layout_of_atque() {
     let split = split(&mac_scenario(), None).unwrap();
     let paths: Vec<_> = split.files.keys().map(String::as_str).collect();
     let expected = [
-        "00 始まり/A.lua",
-        "00 始まり/Start.ShPa",
-        "00 始まり/Start.phyA",
-        "00 始まり/Start.sceA",
-        "00 始まり/Start.term.txt",
-        "00 始まり/b.lua",
-        "00 始まり/map- 1.mml",
+        "00 Start/A.lua",
+        "00 Start/Start.ShPa",
+        "00 Start/Start.phyA",
+        "00 Start/Start.sceA",
+        "00 Start/Start.term.txt",
+        "00 Start/b.lua",
+        "00 Start/map- 1.mml",
         "07 End-/A.lua",
         "07 End-/End-.ShPa",
         "07 End-/End-.phyA",
@@ -280,8 +280,8 @@ fn edited_pictures_change_their_color_table() {
 #[test]
 fn edits_change_only_their_part() {
     let mut files = split(&windows_scenario(), None).unwrap().files;
-    edit(&mut files, "00 始まり/Start.term.txt", "接続中", "接続完了");
-    edit(&mut files, "00 始まり/A.lua", "2", "3");
+    edit(&mut files, "00 Start/Start.term.txt", "接続中", "接続完了");
+    edit(&mut files, "00 Start/A.lua", "2", "3");
     edit(&mut files, "Level Select Names.txt", "始まり", "終わり");
     let merged = WadFile::parse(&merge(&files, MergeOptions::default()).unwrap().data).unwrap();
     let mut expected = WadFile::parse(&windows_scenario()).unwrap();
@@ -307,14 +307,14 @@ fn folders_of_the_original_atque_are_merged() {
     // Without settings, and without terminals and scripts in the .sceA file.
     let mut files = split(&mac_scenario(), None).unwrap().files;
     files.remove("atque.toml");
-    for path in ["00 始まり/Start.sceA", "07 End-/End-.sceA"] {
+    for path in ["00 Start/Start.sceA", "07 End-/End-.sceA"] {
         let mut file = WadFile::parse(&files[path]).unwrap();
         file.levels[0]
             .chunks
             .retain(|chunk| ![*b"term", *b"LUAS", *b"MMLS"].contains(&chunk.tag.0));
         files.insert(path.to_owned(), file.to_bytes().unwrap());
     }
-    files.insert("00 始まり/.DS_Store".to_owned(), vec![]);
+    files.insert("00 Start/.DS_Store".to_owned(), vec![]);
     let merged = merge(&files, MergeOptions::default()).unwrap();
     assert!(merged.warnings.is_empty());
 
@@ -386,11 +386,8 @@ fn missing_text_files_are_reported() {
         warnings,
         [
             ("notes.md".to_owned(), WarningKind::Ignored),
-            (
-                "00 始まり".to_owned(),
-                WarningKind::MissingFile(".term.txt")
-            ),
-            ("00 始まり".to_owned(), WarningKind::MissingFile("mml")),
+            ("00 Start".to_owned(), WarningKind::MissingFile(".term.txt")),
+            ("00 Start".to_owned(), WarningKind::MissingFile("mml")),
         ]
     );
 }
@@ -403,7 +400,7 @@ fn mistakes_name_the_file() {
         files.insert(path.to_owned(), data.to_vec());
         mistake(&files)
     };
-    let path = "00 始まり/Start.term.txt";
+    let path = "00 Start/Start.term.txt";
     let (at, error) = with(
         path,
         "#TERMINAL 0\n#INFORMATION\n한\n#ENDTERMINAL".as_bytes(),
@@ -412,15 +409,12 @@ fn mistakes_name_the_file() {
     assert!(matches!(error, Error::Unencodable { line: 3, .. }));
 
     assert_eq!(with(path, b"\xFF").0, path);
-    assert_eq!(with("00 始まり/Other.sceA", b"").0, "00 始まり");
-    assert_eq!(with("00 Other/a.sceA", b"").0, "00 始まり");
+    assert_eq!(with("00 Start/Other.sceA", b"").0, "00 Start");
+    assert_eq!(with("00 Other/a.sceA", b"").0, "00 Start");
     assert_eq!(with("05 Empty/a.lua", b"").0, "05 Empty");
-    assert_eq!(with("00 始まり/Start.phyA", b"x").0, "00 始まり/Start.phyA");
+    assert_eq!(with("00 Start/Start.phyA", b"x").0, "00 Start/Start.phyA");
     let patch = vec![0; (4 << 20) + 1];
-    assert_eq!(
-        with("00 始まり/Start.ShPa", &patch).0,
-        "00 始まり/Start.ShPa"
-    );
+    assert_eq!(with("00 Start/Start.ShPa", &patch).0, "00 Start/Start.ShPa");
     let picture = "Resources/PICT/01601.bmp";
     let (at, error) = with(picture, b"BM");
     assert_eq!(at, picture);

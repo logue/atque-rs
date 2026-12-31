@@ -192,19 +192,15 @@ impl Splitter {
         let name = name_in_map_info(map_info)?;
         let stored_name = level.name().unwrap_or(name);
         let selection_name = without_cut_character(stored_name, self.encoding);
-        let folder = format!(
-            "{:02} {}",
-            level.index,
-            sanitize(
-                &decode_for_file(selection_name, self.encoding)?,
-                "Unnamed Level"
-            )
-        );
+        // Not the name in the level selection, which only `level_names` has.
         let file_name = sanitize(&decode_for_file(name, self.encoding)?, "Unnamed Level");
+        let folder = format!("{:02} {file_name}", level.index);
         let base = format!("{folder}/{file_name}");
 
         if selection_name != stored_name {
-            let kind = WarningKind::Lost("the incomplete character at the end of the name");
+            let kind = WarningKind::Lost(
+                "the incomplete character at the end of the name in the level selection",
+            );
             self.warnings.add(&folder, kind);
         }
         if selection_name != name {

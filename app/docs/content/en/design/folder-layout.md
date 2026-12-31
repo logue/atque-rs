@@ -28,7 +28,7 @@ A split writes a folder that people edit, and a merge reads it back. Atque-rs us
 └── atque.toml
 ```
 
-- A level folder is the level index with at least two digits, a space, and the name from the directory. The files in it use the name from `Minf`.
+- A level folder is the level index with at least two digits, a space, and the name of the level from `Minf`. The files in it use the same name. The original Atque names the folder after the directory instead, which is the name in the level selection. A merge only reads the index.
 - `.sceA` and `.phyA` are WAD files with one level, at index 0.
 - `Resources` has a folder for each type. Unknown types use their four bytes as 8 hexadecimal digits.
 - Resource files are named after the ID, with 5 digits.
