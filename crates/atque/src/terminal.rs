@@ -4,8 +4,15 @@
 //! few values that the games ignore or recalculate, so [`update`] keeps the
 //! original bytes of every terminal whose text has not changed.
 
+mod colors;
 mod layout;
+mod preview;
 pub(crate) mod text;
+
+pub use colors::{Rgb, text_colors};
+pub use preview::{
+    GroupKind, GroupLayout, Placement, TerminalLayout, TextRun, group_lines, layout,
+};
 
 use crate::bytes::array;
 use crate::encoding::TextEncoding;
@@ -150,6 +157,22 @@ pub(crate) fn raw_texts(chunk: &[u8]) -> Result<Vec<Vec<u8>>> {
     split(chunk)?
         .into_iter()
         .map(|terminal| Ok(Terminal::parse(terminal)?.text))
+        .collect()
+}
+
+/// Returns the numbers of the pictures that terminals show next to text.
+///
+/// # Arguments
+///
+/// * `chunk` - Data of the `term` chunk. Damaged terminals are skipped.
+pub(crate) fn pictures_beside_text(chunk: &[u8]) -> Vec<i16> {
+    split(chunk)
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|bytes| Terminal::parse(bytes).ok())
+        .flat_map(|terminal| terminal.groups)
+        .filter(|group| group.kind == text::PICTURE && group.flags & text::CENTER == 0)
+        .map(|group| group.argument)
         .collect()
 }
 
@@ -299,6 +322,26 @@ impl Terminal {
         Ok(bytes)
     }
 
+    /// Returns the style of each byte in the text of a group.
+    fn styles(&self, group: &Group) -> Vec<Style> {
+        let mut styles = vec![Style::default(); group.length];
+        for change in &self.changes {
+            if let Some(offset) = change.position.checked_sub(group.start)
+                && let Some(rest) = styles.get_mut(offset..)
+            {
+                rest.fill(change.style);
+            }
+        }
+        styles
+    }
+
+    /// Returns the text of a group without the NUL at its end.
+    fn shown_text(&self, group: &Group) -> &[u8] {
+        let text = &self.text[group.start..group.start + group.length];
+        let end = text.iter().rposition(|&byte| byte != 0);
+        &text[..end.map_or(0, |last| last + 1)]
+    }
+
     /// Returns what a player sees, without values that make no difference.
     fn meaning(&self) -> (&[u8], Vec<GroupMeaning>) {
         let groups = self
@@ -306,14 +349,7 @@ impl Terminal {
             .iter()
             .map(|group| {
                 let argument = text::has_argument(group.kind).then_some(group.argument);
-                let mut styles = vec![Style::default(); group.length];
-                for change in &self.changes {
-                    if let Some(offset) = change.position.checked_sub(group.start)
-                        && let Some(rest) = styles.get_mut(offset..)
-                    {
-                        rest.fill(change.style);
-                    }
-                }
+                let mut styles = self.styles(group);
                 // The last byte is the NUL, which is not drawn.
                 styles.pop();
                 (
@@ -387,6 +423,18 @@ mod tests {
         let copy = to_text(&chunk, ShiftJis).unwrap();
         assert_eq!(copy.text, text);
         assert!(copy.incomplete.is_empty());
+    }
+
+    #[test]
+    fn codes_combine_in_any_order() {
+        let text = file("#INFORMATION\n$C1$Bbold$C2Red$b\n");
+        let chunk = from_text(&text, ShiftJis).unwrap();
+        let layout = layout(&chunk, ShiftJis).unwrap();
+        let runs: Vec<_> = layout[0].groups[0].lines[0]
+            .iter()
+            .map(|run| (run.text.as_str(), run.bold, run.color))
+            .collect();
+        assert_eq!(runs, [("bold", true, 1), ("Red", true, 2)]);
     }
 
     #[test]

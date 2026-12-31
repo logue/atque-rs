@@ -107,6 +107,62 @@ pub(crate) fn to_file(resource: &[u8]) -> Result<PictureFile> {
     })
 }
 
+/// File format of a [`PictureImage`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ImageFormat {
+    /// PNG.
+    Png,
+    /// JPEG.
+    Jpeg,
+}
+
+/// A picture as an image file, to show it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PictureImage {
+    /// Content of the image file.
+    pub data: Vec<u8>,
+    /// Format of the file.
+    pub format: ImageFormat,
+    /// Width in pixels.
+    pub width: usize,
+    /// Height in pixels.
+    pub height: usize,
+    /// The picture has twice the width of its frame, so that Aleph One draws it
+    /// over the whole width of the terminal.
+    pub cinemascope: bool,
+}
+
+/// Converts a `PICT` resource to an image to show.
+///
+/// Unlike [`to_file`], the image does not contain the resource.
+///
+/// # Errors
+///
+/// Fails if the picture is damaged, or is not a single bitmap.
+pub(crate) fn to_image(resource: &[u8]) -> Result<PictureImage> {
+    if let Some(file) = pict::jpeg_file(resource) {
+        let (width, height) = jpeg::size(file).ok_or(Error::Invalid("not a valid JPEG file"))?;
+        return Ok(PictureImage {
+            data: file.to_vec(),
+            format: ImageFormat::Jpeg,
+            width,
+            height,
+            cinemascope: false,
+        });
+    }
+    let (picture, embedded) = pict::read(resource)?;
+    Ok(PictureImage {
+        data: match embedded {
+            Some(file) => file.to_vec(),
+            None => png::write(&picture, None)?,
+        },
+        format: ImageFormat::Png,
+        width: picture.width,
+        height: picture.height,
+        cinemascope: picture.cinemascope,
+    })
+}
+
 fn mode_of(embedded: Option<&[u8]>) -> PictureMode {
     match embedded {
         Some(_) => PictureMode::Embed,
@@ -198,6 +254,46 @@ pub(crate) fn from_file(
             _ => None,
         },
     })
+}
+
+/// Makes a picture cover the whole terminal, if it is as wide as that.
+///
+/// Aleph One only does this if the frame in the resource is narrower than the
+/// pixels. Many tools write a frame of the same size, and the game then shrinks
+/// the picture to half of the terminal.
+///
+/// # Arguments
+///
+/// * `resource` - A `PICT` resource that a terminal shows next to text. Only the
+///   width of its frame changes, unless it has an embedded PNG file: Aleph One
+///   would cut that, so it becomes a bitmap.
+///
+/// # Returns
+///
+/// Whether the resource changed.
+pub(crate) fn fill_terminal(resource: &mut Vec<u8>) -> bool {
+    // Avoids unpacking all other pictures.
+    if pict::frame_width(resource) != Some(DOUBLE_WIDTH) {
+        return false;
+    }
+    let new = match pict::read(resource) {
+        Ok((picture, _)) if picture.width != DOUBLE_WIDTH => return false,
+        Ok((_, None)) => None,
+        Ok((mut picture, Some(_))) => {
+            picture.cinemascope = true;
+            match pict::write(&picture) {
+                Ok(new) => Some(new),
+                Err(_) => return false,
+            }
+        }
+        // JPEG files, and pictures with drawing commands.
+        Err(_) => return false,
+    };
+    match new {
+        Some(new) => *resource = new,
+        None => pict::set_frame_width(resource, FRAME_WIDTH),
+    }
+    true
 }
 
 #[cfg(test)]

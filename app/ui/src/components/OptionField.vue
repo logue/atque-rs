@@ -7,6 +7,8 @@ defineProps<{
   helper?: string;
   /** Values and their texts, in order. */
   options: { value: T; text: string }[];
+  /** Whether the selection cannot be changed. */
+  disabled?: boolean;
 }>();
 
 /** Selected value */
@@ -20,6 +22,7 @@ const model = defineModel<T>({ required: true });
     :label-text="label"
     :helper-text="helper"
     :value.prop="model"
+    :disabled.prop="disabled"
     @cds-select-selected="model = $event.detail.value"
   >
     <cds-select-item v-for="{ value, text } in options" :key="value" :value.attr="value">

@@ -145,6 +145,19 @@ pub(super) fn read(resource: &[u8]) -> Result<(Picture, Option<&[u8]>)> {
     picture.ok_or(Error::Unsupported("pictures without a bitmap"))
 }
 
+/// Returns the width of the frame in the header, or `None` if it is damaged.
+pub(super) fn frame_width(resource: &[u8]) -> Option<usize> {
+    let side = |offset| array(resource, offset, PICT).map(i16::from_be_bytes).ok();
+    usize::try_from(i32::from(side(8)?) - i32::from(side(4)?)).ok()
+}
+
+/// Changes the right side of the frame. [`frame_width`] must have succeeded.
+pub(super) fn set_frame_width(resource: &mut [u8], width: usize) {
+    let left = u16::from_be_bytes([resource[4], resource[5]]);
+    let right = left.wrapping_add(width as u16);
+    resource[8..10].copy_from_slice(&right.to_be_bytes());
+}
+
 /// Returns the PNG file in a QuickTime image that [`write_embedded`] wrote.
 fn embedded_file(image: &[u8], frame: Rectangle) -> Result<&[u8]> {
     const OTHER: Error = Error::Unsupported("QuickTime pictures without a PNG file");

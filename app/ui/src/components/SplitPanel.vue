@@ -2,6 +2,10 @@
 import { ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 
+import Branch16 from '@carbon/icons/es/branch/16.js';
+import Document16 from '@carbon/icons/es/document/16.js';
+import Folder16 from '@carbon/icons/es/folder/16.js';
+
 import { type Encoding, type SplitReport, useAppCommands } from '@/composables/useAppCommands';
 import { useFileSystem } from '@/composables/useFileSystem';
 import { useTask } from '@/composables/useTask';
@@ -31,7 +35,7 @@ const chooseScenario = async () => {
   if (typeof path !== 'string') return;
   reset();
   scenario.value = path;
-  const stem = path.replace(/(?<=[^\\/])\.[^.\\/]+$/, '');
+  const stem = path.replace(/([^\\/])\.[^.\\/]+$/, '$1');
   // A file without an extension already has the name.
   folder.value = stem === path ? `${path} Files` : stem;
 };
@@ -58,12 +62,14 @@ const split = () =>
       :label="t('scenario')"
       :path="scenario"
       :button="t('choose_scenario')"
+      :icon="Document16"
       @choose="chooseScenario"
     />
     <path-field
       :label="t('folder')"
       :path="folder"
       :button="t('choose_folder')"
+      :icon="Folder16"
       :helper="t('folder_hint')"
       @choose="chooseFolder"
     />
@@ -75,6 +81,7 @@ const split = () =>
     />
     <cds-button class="run" :disabled.prop="!scenario || !folder" @click="split">
       {{ t('split') }}
+      <cds-icon slot="icon" :icon.prop="Branch16" />
     </cds-button>
     <task-result
       :error="error"

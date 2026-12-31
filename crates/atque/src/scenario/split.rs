@@ -10,8 +10,8 @@ use super::names::{decode_for_file, sanitize, without_cut_character};
 use super::resources::{TEXT, WAD_TEXT, to_file};
 use super::settings::{Placement, SETTINGS_FILE, Settings};
 use super::{
-    DATA_FILE, Files, LEVEL_NAMES_FILE, MML_ID, PictureMode, RESOURCES_FOLDER, Split, WarningKind,
-    Warnings, choose_encoding,
+    DATA_FILE, Files, LEVEL_NAMES_FILE, MML_ID, PictureMode, RESOURCES_FOLDER, Split, Warning,
+    WarningKind, Warnings, choose_encoding,
 };
 use crate::encoding::TextEncoding;
 use crate::macbinary::MacBinary;
@@ -45,12 +45,7 @@ pub fn split(file: &[u8], encoding: Option<TextEncoding>) -> Result<Split> {
     let mut resources = ResourceFork::parse(resource_fork)?.resources;
     resources.extend(wad.iter().flat_map(from_wad));
     let levels = wad.as_ref().map_or(&[][..], |wad| &wad.levels);
-    let mml = resources
-        .iter()
-        .find(|resource| [TEXT, WAD_TEXT].contains(&resource.kind) && resource.id == MML_ID)
-        .map(|resource| resource.data.as_slice());
-    let (encoding, warning) = choose_encoding(encoding, mml);
-    let encoding = encoding.unwrap_or_else(|| detect(levels, &resources));
+    let (encoding, warning) = find_encoding(encoding, levels, &resources);
 
     let mut splitter = Splitter {
         files: Files::new(),
@@ -60,10 +55,7 @@ pub fn split(file: &[u8], encoding: Option<TextEncoding>) -> Result<Split> {
         cinemascope: Vec::new(),
         has_embedded: false,
     };
-    if let Some(kind) = warning {
-        let path = format!("{RESOURCES_FOLDER}/TEXT/{MML_ID:05}.txt");
-        splitter.warnings.add(path, kind);
-    }
+    splitter.warnings.0.extend(warning);
     for level in levels {
         if let Some(map_info) = level.chunk(Tag::MAP_INFO) {
             splitter.add_level(level, map_info)?;
@@ -114,7 +106,7 @@ pub fn split(file: &[u8], encoding: Option<TextEncoding>) -> Result<Split> {
 /// # Returns
 ///
 /// `None` if it is something else.
-fn read_map(data_fork: &[u8]) -> Result<Option<WadFile>> {
+pub(super) fn read_map(data_fork: &[u8]) -> Result<Option<WadFile>> {
     // Version 1 and later with the data version of Marathon 2.
     let is_map = matches!(data_fork, [0, 1 | 2 | 4, 0, 1, ..]);
     if !is_map {
@@ -122,6 +114,36 @@ fn read_map(data_fork: &[u8]) -> Result<Option<WadFile>> {
     }
     let wad = WadFile::parse(data_fork)?;
     Ok((!wad.levels.is_empty()).then_some(wad))
+}
+
+/// Returns the encoding for the text of a scenario file.
+///
+/// # Arguments
+///
+/// * `option` - The encoding that the user asks for.
+/// * `levels` - Entries of the WAD.
+/// * `resources` - Resources of both forks.
+///
+/// # Returns
+///
+/// The encoding of the option, the comment in the MML, or a guess; and a
+/// warning with the path that the MML has in a scenario folder.
+pub(super) fn find_encoding(
+    option: Option<TextEncoding>,
+    levels: &[Level],
+    resources: &[Resource],
+) -> (TextEncoding, Option<Warning>) {
+    let mml = resources
+        .iter()
+        .find(|resource| [TEXT, WAD_TEXT].contains(&resource.kind) && resource.id == MML_ID)
+        .map(|resource| resource.data.as_slice());
+    let (encoding, kind) = choose_encoding(option, mml);
+    let warning = kind.map(|kind| Warning {
+        path: format!("{RESOURCES_FOLDER}/TEXT/{MML_ID:05}.txt"),
+        kind,
+    });
+    let encoding = encoding.unwrap_or_else(|| detect(levels, resources));
+    (encoding, warning)
 }
 
 /// Guesses the encoding from all texts.
@@ -170,19 +192,15 @@ impl Splitter {
         let name = name_in_map_info(map_info)?;
         let stored_name = level.name().unwrap_or(name);
         let selection_name = without_cut_character(stored_name, self.encoding);
-        let folder = format!(
-            "{:02} {}",
-            level.index,
-            sanitize(
-                &decode_for_file(selection_name, self.encoding)?,
-                "Unnamed Level"
-            )
-        );
+        // Not the name in the level selection, which only `level_names` has.
         let file_name = sanitize(&decode_for_file(name, self.encoding)?, "Unnamed Level");
+        let folder = format!("{:02} {file_name}", level.index);
         let base = format!("{folder}/{file_name}");
 
         if selection_name != stored_name {
-            let kind = WarningKind::Lost("the incomplete character at the end of the name");
+            let kind = WarningKind::Lost(
+                "the incomplete character at the end of the name in the level selection",
+            );
             self.warnings.add(&folder, kind);
         }
         if selection_name != name {

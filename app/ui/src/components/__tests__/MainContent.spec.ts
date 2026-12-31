@@ -2,16 +2,18 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { beforeEach, describe, expect, it } from 'rstack/test';
 
-import { mockIPC } from '@tauri-apps/api/mocks';
+import { mockIPC, mockWindows } from '@tauri-apps/api/mocks';
+import CodeMirror from 'vue-codemirror6';
 
 import { useGlobalStore } from '@/store';
 
+import EditPanel from '../EditPanel.vue';
 import LintPanel from '../LintPanel.vue';
 import MainContent from '../MainContent.vue';
 import MergePanel from '../MergePanel.vue';
 import SplitPanel from '../SplitPanel.vue';
 
-import type { Finding } from '@/composables/useAppCommands';
+import type { Finding, Preview } from '@/composables/useAppCommands';
 
 /** Calls of the split and merge commands during a test. */
 let calls: [string, unknown][] = [];
@@ -19,8 +21,16 @@ let calls: [string, unknown][] = [];
 let answers: Record<string, string | null> = {};
 /** Findings of the lint command. */
 let findings: Finding[] = [];
+/** Answer of the preview command. */
+let preview: Preview = { findings: [], groups: [] };
 /** Error of the split and merge commands, or an empty string. */
 let failure = '';
+
+/** Levels of the opened scenario. */
+const levels = [
+  { index: 0, name: 'Empty', hasTerminals: false },
+  { index: 1, name: 'First', hasTerminals: true }
+];
 
 /** Mounts the component on a fresh store. */
 const mountContent = () => {
@@ -51,13 +61,23 @@ beforeEach(() => {
   calls = [];
   failure = '';
   findings = [];
+  preview = { findings: [], groups: [] };
   answers = { 'plugin:dialog|open': null, 'plugin:dialog|save': null };
+  mockWindows('main');
   mockIPC((command, args) => {
+    if (command.startsWith('plugin:event|')) return 1;
     if (command in answers) return answers[command];
     calls.push([command, args]);
     // Tauri rejects with the plain string of the command.
     if (failure) return Promise.reject(failure);
     if (command === 'split_scenario') return { count: 3, warnings: ['a: ignored'] };
+    if (command === 'open_terminals') {
+      return { encoding: 'shift-jis', warning: null, colors: ['#0f0', '#fff'], levels };
+    }
+    if (command === 'read_terminals') return { text: 'one\ntwo', incomplete: [] };
+    if (command === 'preview_terminals') return preview;
+    if (command === 'terminal_picture') return null;
+    if (command === 'save_terminals') return 99;
     if (command === 'lint_terminals') return findings;
     if (command === 'merge_scenario') return { size: 1234, warnings: [] };
     return undefined;
@@ -185,5 +205,132 @@ describe('LintPanel', () => {
     expect(notice(panel).kind).toBe('warning');
     expect(panel.findAll('section').map(section => section.findAll('tr').length)).toEqual([2, 1]);
     expect(panel.findAll('tr')[1]!.text()).toContain('7:1');
+  });
+});
+
+describe('EditPanel', () => {
+  /** Waits for the delay of the preview. */
+  const settle = async () => {
+    await new Promise(resolve => setTimeout(resolve, 300));
+    await flushPromises();
+  };
+
+  /** Mounts the panel and opens a scenario. */
+  const openScenario = async () => {
+    const panel = mountContent().getComponent(EditPanel);
+    answers['plugin:dialog|open'] = '/maps/My Map.sceA';
+    await press(panel, 'Choose file');
+    await settle();
+    return panel;
+  };
+
+  /** Editor of the panel. */
+  const viewOf = (panel: Panel) => (panel as VueWrapper).getComponent(CodeMirror).vm.view!;
+
+  /** Replaces the text in the editor. */
+  const type = async (panel: Panel, insert: string) => {
+    const view = viewOf(panel);
+    view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert } });
+    await flushPromises();
+  };
+
+  /** Arguments of the calls of a command. */
+  const callsOf = (name: string) =>
+    calls.filter(([command]) => command === name).map(call => call[1]);
+
+  it('opens the first level with terminals', async () => {
+    const panel = await openScenario();
+    expect(callsOf('open_terminals')).toEqual([
+      { scenario: '/maps/My Map.sceA', encoding: null, locale: 'en' }
+    ]);
+    expect(callsOf('read_terminals')).toEqual([{ level: 1, locale: 'en' }]);
+    expect(viewOf(panel).state.doc.toString()).toBe('one\ntwo');
+    expect(panel.text()).toContain('0 Empty (no terminals)');
+  });
+
+  it('asks for another file first, then saves to it again', async () => {
+    const panel = await openScenario();
+    answers['plugin:dialog|save'] = '/maps/New.sceA';
+    await type(panel, 'three');
+    expect(panel.text()).toContain('* 1 First');
+    await press(panel, 'Save');
+    const edits = [{ level: 1, text: 'three' }];
+    expect(callsOf('save_terminals')).toEqual([
+      { scenario: '/maps/New.sceA', edits, locale: 'en' }
+    ]);
+    expect(notice(panel).title).toBe('Wrote 99 bytes');
+    expect(panel.text()).not.toContain('* 1 First');
+    expect(paths(panel)).toEqual(['/maps/New.sceA']);
+
+    // No dialog, and also the text that went back to the original.
+    answers['plugin:dialog|save'] = null;
+    await type(panel, 'one\ntwo');
+    await press(panel, 'Save');
+    expect(callsOf('save_terminals')[1]).toEqual({
+      scenario: '/maps/New.sceA',
+      edits: [{ level: 1, text: 'one\ntwo' }],
+      locale: 'en'
+    });
+  });
+
+  it('keeps the changes after a failure and a canceled question', async () => {
+    const panel = await openScenario();
+    answers['plugin:dialog|save'] = '/maps/New.sceA';
+    await type(panel, 'three');
+    failure = '1 First: wrong';
+    await press(panel, 'Save');
+    expect(notice(panel).subtitle).toBe(failure);
+    expect(panel.text()).toContain('* 1 First');
+
+    failure = '';
+    answers['plugin:dialog|message'] = 'Cancel';
+    answers['plugin:dialog|open'] = '/maps/Other.sceA';
+    await press(panel, 'Choose file');
+    expect(callsOf('open_terminals')).toHaveLength(1);
+    expect(viewOf(panel).state.doc.toString()).toBe('three');
+  });
+
+  it('shows wide pictures at full size, with or without the frame', async () => {
+    const picture = { url: 'data:,', width: 614, height: 266, cinemascope: false };
+    answers['terminal_picture'] = picture as never;
+    const group = { terminal: 0, line: 1, kind: 'PICT', argument: 201, lines: [] };
+    preview = { findings: [], groups: [{ ...group, placement: 'left' }] };
+    const position = (panel: Panel) => {
+      const image = panel.get('image');
+      return ['x', 'y', 'width', 'height'].map(name => Number(image.attributes(name)));
+    };
+    const lost = await openScenario();
+    expect(position(lost)).toEqual([9, 27, 614, 266]);
+    expect(lost.text()).toContain('Saving adds the frame');
+
+    picture.cinemascope = true;
+    const intact = await openScenario();
+    expect(position(intact)).toEqual([9, 27, 614, 266]);
+    expect(intact.text()).not.toContain('Cinemascope');
+  });
+
+  it('shows the group of the cursor, and goes to a problem', async () => {
+    const run = { bold: false, italic: false, underline: false, color: 0 };
+    const group = { terminal: 0, placement: 'left', argument: null } as const;
+    preview = {
+      findings: [{ path: '', line: 2, column: 3, severity: 'warning', message: 'm' }],
+      groups: [
+        { ...group, line: 1, kind: 'INFORMATION', lines: [[{ ...run, text: 'aあb' }]] },
+        { ...group, line: 2, kind: 'PICT', argument: 604, lines: [[{ ...run, text: 'next' }]] }
+      ]
+    };
+    const panel = await openScenario();
+    expect(panel.get('svg').text()).toBe('aあb');
+    // Half-width characters have 8 pixels, full-width ones 12.
+    expect(panel.get('.run').attributes('x')).toBe('72 80 92');
+    expect(panel.get('.run').attributes('fill')).toBe('#0f0');
+
+    await panel.get('.findings button').trigger('click');
+    await flushPromises();
+    expect(viewOf(panel).state.selection.main.head).toBe(6);
+    expect(panel.findAll('.cm-lint-marker-warning')).toHaveLength(1);
+    expect(callsOf('terminal_picture')).toEqual([{ id: 604, locale: 'en' }]);
+    expect(panel.get('svg').text()).toContain('No picture 604 in this scenario');
+    expect(panel.get('.run').attributes('x')).toBe('324 332 340 348');
   });
 });

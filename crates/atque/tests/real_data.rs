@@ -14,8 +14,9 @@ use atque::encoding::TextEncoding;
 use atque::macbinary::MacBinary;
 use atque::media::liquid_types;
 use atque::resource::{Resource, ResourceFork, from_wad};
-use atque::scenario::{MergeOptions, PictureMode};
-use atque::wad::{WadFile, has_valid_checksum};
+use atque::scenario::{MergeOptions, PictureMode, ScenarioFile};
+use atque::terminal::GroupKind;
+use atque::wad::{Level, WadFile, has_valid_checksum};
 use atque::{Error, Tag};
 use atque::{scenario, str_list, terminal};
 
@@ -53,6 +54,25 @@ fn summary(resources: &[Resource]) -> String {
         .map(|(kind, count)| format!("{} {count}", kind.0.escape_ascii()))
         .collect();
     counts.join(", ")
+}
+
+/// Accepts the narrow frame that wide terminal pictures get.
+///
+/// # Returns
+///
+/// How many pictures got one.
+fn accept_frame(old: &mut Level, new: &Level) -> usize {
+    let mut count = 0;
+    for (old, new) in old.chunks.iter_mut().zip(&new.chunks) {
+        if old.tag == Tag(*b"PICT")
+            && old.data[2..10] == [0, 0, 0, 0, 1, 10, 2, 102]
+            && new.data[8..10] == [1, 51]
+        {
+            old.data[8..10].copy_from_slice(&[1, 51]);
+            count += 1;
+        }
+    }
+    count
 }
 
 /// Describes how a written file compares to the original.
@@ -138,7 +158,15 @@ fn real_pictures_survive_conversion() {
         for (name, data) in files.iter().filter(|(path, _)| is_png(path)) {
             assert!(without_original(&copy[name]) == *data, "{name}");
         }
-        assert_eq!(copy["atque.toml"], files["atque.toml"]);
+        // The merge gives wide pictures their frame, and the next split lists them.
+        let settings = |files: &scenario::Files| {
+            let text = String::from_utf8(files["atque.toml"].clone()).unwrap();
+            let lines = text
+                .lines()
+                .filter(|line| !line.starts_with("cinemascope") && !line.contains("614 pixels"));
+            lines.map(str::to_owned).collect::<Vec<_>>()
+        };
+        assert_eq!(settings(&copy), settings(&files));
 
         // Embedded files stay the same, and need no option the next time.
         let embed = MergeOptions {
@@ -363,16 +391,21 @@ fn real_scenarios_survive_split_and_merge() {
                 assert_eq!(new_wad.levels.len(), wad.levels.len());
                 for (level, new_level) in wad.levels.iter().zip(&new_wad.levels) {
                     let mut level = level.clone();
-                    // Some files have garbage after the NUL of a level name.
-                    let mut end = 8 + level.name().unwrap().len();
-                    // A name can end with half of a character.
-                    if TextEncoding::ShiftJis
-                        .decode(level.name().unwrap())
-                        .is_err()
-                    {
-                        end -= 1;
+                    // The files of a scenario folder have no level data; a merge
+                    // adds it.
+                    if level.directory_data.is_empty() {
+                        level.directory_data = new_level.directory_data.clone();
+                    } else {
+                        // Some files have garbage after the NUL of a level name.
+                        let name = level.name().unwrap();
+                        let mut end = 8 + name.len();
+                        // A name can end with half of a character.
+                        if TextEncoding::ShiftJis.decode(name).is_err() {
+                            end -= 1;
+                        }
+                        level.directory_data[end..].fill(0);
                     }
-                    level.directory_data[end..].fill(0);
+                    accept_frame(&mut level, new_level);
                     assert!(
                         *new_level == level,
                         "{}: level {}",
@@ -383,5 +416,159 @@ fn real_scenarios_survive_split_and_merge() {
             }
             _ => assert!(new_data == data, "{}: data differs", path.display()),
         }
+    }
+}
+
+#[test]
+#[ignore = "needs ATQUE_TEST_DATA"]
+fn real_terminals_can_be_edited_in_place() {
+    for path in find(&["sceA"]) {
+        let file = fs::read(&path).unwrap();
+        let mut scenario = match ScenarioFile::open(file.clone(), None) {
+            Ok(scenario) => scenario,
+            Err(error) => {
+                println!("{}: {error}", path.display());
+                continue;
+            }
+        };
+        let parts = |file: &[u8]| match MacBinary::parse(file).unwrap() {
+            Some(container) => {
+                let wad = WadFile::parse(&container.data_fork).unwrap();
+                (wad, container.resource_fork, file[..83].to_vec())
+            }
+            None => (WadFile::parse(file).unwrap(), Vec::new(), Vec::new()),
+        };
+        // Wide pictures get their frame, whether terminals change or not.
+        let baseline = scenario.to_bytes().unwrap();
+        let (mut original, original_fork, _) = parts(&file);
+        let (wad, fork, header) = parts(&baseline);
+        assert!(original_fork == fork);
+        let pairs = original.levels.iter_mut().zip(&wad.levels);
+        let frames: usize = pairs.map(|(old, new)| accept_frame(old, new)).sum();
+        assert!(original.levels == wad.levels);
+        assert_eq!(frames == 0, baseline == file);
+
+        let levels = scenario.levels();
+        let mut count = 0;
+        for info in levels.iter().filter(|level| level.has_terminals) {
+            let name = format!("{}, level {}", path.display(), info.index);
+            let original = scenario.terminals(info.index).unwrap().text;
+            // Adds a line to the first terminal.
+            let edited = original.replacen("#ENDTERMINAL", "追加\n#ENDTERMINAL", 1);
+            scenario.set_terminals(info.index, &edited).unwrap();
+            assert_eq!(
+                scenario.terminals(info.index).unwrap().text,
+                edited,
+                "{name}"
+            );
+            count += 1;
+
+            // Writing takes a while, so this checks only some levels alone.
+            if count % 20 == 1 {
+                let (new_wad, new_fork, new_header) = parts(&scenario.to_bytes().unwrap());
+                assert!(new_fork == fork && new_header == header, "{name}");
+                assert_eq!(new_wad.levels.len(), wad.levels.len());
+                for (old, new) in wad.levels.iter().zip(&new_wad.levels) {
+                    let mut old = old.clone();
+                    if old.index == info.index && old.chunk(Tag::MAP_INFO).is_some() {
+                        let position = |level: &Level| {
+                            let mut chunks = level.chunks.iter();
+                            chunks.position(|chunk| chunk.tag == Tag::TERMINAL).unwrap()
+                        };
+                        let (from, to) = (position(new), position(&old));
+                        assert!(old.chunks[to] != new.chunks[from], "{name}");
+                        old.chunks[to] = new.chunks[from].clone();
+                    }
+                    assert!(old == *new, "{name}: entry {} differs", new.index);
+                }
+            }
+            scenario.set_terminals(info.index, &original).unwrap();
+            assert!(!scenario.is_changed(), "{name}");
+        }
+        assert!(scenario.to_bytes().unwrap() == baseline);
+        println!(
+            "{}: {count} of {} levels edited, {frames} new frames",
+            path.display(),
+            levels.len()
+        );
+    }
+}
+
+#[test]
+#[ignore = "needs ATQUE_TEST_DATA"]
+fn real_terminals_can_be_shown() {
+    for path in find(&["sceA"]) {
+        let Ok(scenario) = ScenarioFile::open(fs::read(&path).unwrap(), None) else {
+            continue;
+        };
+        // Files of a scenario folder have their pictures elsewhere.
+        if scenario.levels().len() == 1 {
+            continue;
+        }
+        let (mut lines, mut compared, mut pictures) = (0, 0, BTreeMap::new());
+        for info in scenario.levels() {
+            let name = format!("{}, level {}", path.display(), info.index);
+            let text = scenario.terminals(info.index).unwrap().text;
+            let terminals = scenario.terminal_layout(info.index).unwrap();
+            let counts: Vec<_> = terminals.iter().map(|one| one.groups.len()).collect();
+            let starts = terminal::group_lines(&text);
+            let starts: Vec<_> = starts.iter().map(Vec::len).collect();
+            assert_eq!(starts, counts, "{name}");
+            // The lines have all characters of the text, apart from the codes.
+            let mut shown = String::new();
+            for (terminal, number) in terminals.iter().zip(0..) {
+                for group in &terminal.groups {
+                    lines += group.lines.len();
+                    let runs = group.lines.iter().flatten();
+                    shown.extend(runs.map(|run| run.text.as_str()));
+                    if let (GroupKind::Picture | GroupKind::Logon | GroupKind::Logoff, Some(id)) =
+                        (group.kind, group.argument)
+                    {
+                        let place = format!("level {} terminal {number}", info.index);
+                        pictures.entry(id).or_insert(place);
+                    }
+                }
+            }
+            let body: String = text
+                .lines()
+                .filter(|line| !line.starts_with(';') && !line.starts_with('#'))
+                .collect();
+            let mut plain = String::new();
+            let mut rest = body.as_str();
+            while let Some(first) = rest.chars().next() {
+                let mut code = rest.chars().skip(1);
+                let length = match (first, code.next(), code.next()) {
+                    ('$', Some('C'), Some('0'..='7')) => 3,
+                    ('$', Some('B' | 'b' | 'I' | 'i' | 'U' | 'u'), _) => 2,
+                    _ => {
+                        plain.push(first);
+                        first.len_utf8()
+                    }
+                };
+                rest = &rest[length..];
+            }
+            // Lines such as #INFOMATION are text, but the filter drops them.
+            if !shown.contains('#') && !shown.contains(';') {
+                assert!(shown == plain, "{name}");
+                compared += 1;
+            }
+        }
+        let mut wide = 0;
+        for (id, place) in &pictures {
+            match scenario.picture(*id) {
+                Ok(Some(image)) => {
+                    assert!(image.width > 0 && !image.data.is_empty());
+                    wide += usize::from(image.width == 614);
+                }
+                Ok(None) => println!("  no picture {id} ({place})"),
+                Err(error) => println!("  picture {id} ({place}): {error}"),
+            }
+        }
+        println!(
+            "{}: {lines} lines and {} pictures shown, {wide} with 614 pixels; \
+             text of {compared} levels compared",
+            path.display(),
+            pictures.len()
+        );
     }
 }

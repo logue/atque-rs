@@ -183,13 +183,13 @@ fn files_have_the_layout_of_atque() {
     let split = split(&mac_scenario(), None).unwrap();
     let paths: Vec<_> = split.files.keys().map(String::as_str).collect();
     let expected = [
-        "00 始まり/A.lua",
-        "00 始まり/Start.ShPa",
-        "00 始まり/Start.phyA",
-        "00 始まり/Start.sceA",
-        "00 始まり/Start.term.txt",
-        "00 始まり/b.lua",
-        "00 始まり/map- 1.mml",
+        "00 Start/A.lua",
+        "00 Start/Start.ShPa",
+        "00 Start/Start.phyA",
+        "00 Start/Start.sceA",
+        "00 Start/Start.term.txt",
+        "00 Start/b.lua",
+        "00 Start/map- 1.mml",
         "07 End-/A.lua",
         "07 End-/End-.ShPa",
         "07 End-/End-.phyA",
@@ -280,8 +280,8 @@ fn edited_pictures_change_their_color_table() {
 #[test]
 fn edits_change_only_their_part() {
     let mut files = split(&windows_scenario(), None).unwrap().files;
-    edit(&mut files, "00 始まり/Start.term.txt", "接続中", "接続完了");
-    edit(&mut files, "00 始まり/A.lua", "2", "3");
+    edit(&mut files, "00 Start/Start.term.txt", "接続中", "接続完了");
+    edit(&mut files, "00 Start/A.lua", "2", "3");
     edit(&mut files, "Level Select Names.txt", "始まり", "終わり");
     let merged = WadFile::parse(&merge(&files, MergeOptions::default()).unwrap().data).unwrap();
     let mut expected = WadFile::parse(&windows_scenario()).unwrap();
@@ -307,14 +307,14 @@ fn folders_of_the_original_atque_are_merged() {
     // Without settings, and without terminals and scripts in the .sceA file.
     let mut files = split(&mac_scenario(), None).unwrap().files;
     files.remove("atque.toml");
-    for path in ["00 始まり/Start.sceA", "07 End-/End-.sceA"] {
+    for path in ["00 Start/Start.sceA", "07 End-/End-.sceA"] {
         let mut file = WadFile::parse(&files[path]).unwrap();
         file.levels[0]
             .chunks
             .retain(|chunk| ![*b"term", *b"LUAS", *b"MMLS"].contains(&chunk.tag.0));
         files.insert(path.to_owned(), file.to_bytes().unwrap());
     }
-    files.insert("00 始まり/.DS_Store".to_owned(), vec![]);
+    files.insert("00 Start/.DS_Store".to_owned(), vec![]);
     let merged = merge(&files, MergeOptions::default()).unwrap();
     assert!(merged.warnings.is_empty());
 
@@ -386,11 +386,8 @@ fn missing_text_files_are_reported() {
         warnings,
         [
             ("notes.md".to_owned(), WarningKind::Ignored),
-            (
-                "00 始まり".to_owned(),
-                WarningKind::MissingFile(".term.txt")
-            ),
-            ("00 始まり".to_owned(), WarningKind::MissingFile("mml")),
+            ("00 Start".to_owned(), WarningKind::MissingFile(".term.txt")),
+            ("00 Start".to_owned(), WarningKind::MissingFile("mml")),
         ]
     );
 }
@@ -403,7 +400,7 @@ fn mistakes_name_the_file() {
         files.insert(path.to_owned(), data.to_vec());
         mistake(&files)
     };
-    let path = "00 始まり/Start.term.txt";
+    let path = "00 Start/Start.term.txt";
     let (at, error) = with(
         path,
         "#TERMINAL 0\n#INFORMATION\n한\n#ENDTERMINAL".as_bytes(),
@@ -412,15 +409,12 @@ fn mistakes_name_the_file() {
     assert!(matches!(error, Error::Unencodable { line: 3, .. }));
 
     assert_eq!(with(path, b"\xFF").0, path);
-    assert_eq!(with("00 始まり/Other.sceA", b"").0, "00 始まり");
-    assert_eq!(with("00 Other/a.sceA", b"").0, "00 始まり");
+    assert_eq!(with("00 Start/Other.sceA", b"").0, "00 Start");
+    assert_eq!(with("00 Other/a.sceA", b"").0, "00 Start");
     assert_eq!(with("05 Empty/a.lua", b"").0, "05 Empty");
-    assert_eq!(with("00 始まり/Start.phyA", b"x").0, "00 始まり/Start.phyA");
+    assert_eq!(with("00 Start/Start.phyA", b"x").0, "00 Start/Start.phyA");
     let patch = vec![0; (4 << 20) + 1];
-    assert_eq!(
-        with("00 始まり/Start.ShPa", &patch).0,
-        "00 始まり/Start.ShPa"
-    );
+    assert_eq!(with("00 Start/Start.ShPa", &patch).0, "00 Start/Start.ShPa");
     let picture = "Resources/PICT/01601.bmp";
     let (at, error) = with(picture, b"BM");
     assert_eq!(at, picture);
@@ -507,4 +501,253 @@ fn a_comment_in_the_mml_sets_the_encoding() {
     assert_eq!(first(&copy.warnings), unknown);
     assert_eq!(copy.warnings[0].path, PATH);
     assert!(text(&copy.files, "atque.toml").contains("encoding = \"shift-jis\""));
+}
+
+/// Returns the entries of the WAD in a scenario file.
+fn entries(file: &[u8]) -> Vec<Level> {
+    let container = MacBinary::parse(file).unwrap();
+    let data = container.map_or(file.to_vec(), |container| container.data_fork);
+    WadFile::parse(&data).unwrap().levels
+}
+
+#[test]
+fn editing_in_place_changes_only_one_terminal() {
+    for file in [mac_scenario(), windows_scenario()] {
+        let mut scenario = ScenarioFile::open(file.clone(), None).unwrap();
+        assert_eq!(scenario.encoding(), ShiftJis);
+        let levels = scenario.levels();
+        assert_eq!((levels[0].index, levels[0].name.as_str()), (0, "始まり"));
+
+        let level = levels.iter().find(|level| level.has_terminals).unwrap();
+        let original = scenario.terminals(level.index).unwrap().text;
+        let edited = original.replace("接続中", "切断\n完了");
+        assert_ne!(edited, original);
+        scenario.set_terminals(level.index, &edited).unwrap();
+        assert!(scenario.is_changed());
+        assert_eq!(scenario.terminals(level.index).unwrap().text, edited);
+
+        let new = scenario.to_bytes().unwrap();
+        let mut expected = entries(&file);
+        let mut changed = 0;
+        for (old, new) in expected.iter_mut().zip(entries(&new)) {
+            if old.index == level.index && old.chunk(Tag::MAP_INFO).is_some() {
+                let terminals = |level: &Level| level.chunk(Tag::TERMINAL).unwrap().to_vec();
+                assert_ne!(terminals(old), terminals(&new));
+                level::set_chunk(old, Tag::TERMINAL, terminals(&new));
+                changed += 1;
+            }
+            assert_eq!(*old, new);
+        }
+        assert_eq!(changed, 1);
+        let resources = |file: &[u8]| {
+            MacBinary::parse(file)
+                .unwrap()
+                .map(|container| container.resource_fork)
+        };
+        assert_eq!(resources(&new), resources(&file));
+
+        // Going back gives the original file, with the flags in the terminal.
+        scenario.set_terminals(level.index, &original).unwrap();
+        assert!(!scenario.is_changed());
+        assert_eq!(scenario.to_bytes().unwrap(), file);
+    }
+}
+
+#[test]
+fn terminals_can_be_added_in_place() {
+    let mut first = level(0, "Start", "Start");
+    first.chunks.retain(|chunk| chunk.tag != Tag::TERMINAL);
+    let file = wad(vec![first]).to_bytes().unwrap();
+    let mut scenario = ScenarioFile::open(file.clone(), None).unwrap();
+    assert!(!scenario.levels()[0].has_terminals);
+    assert_eq!(scenario.terminals(0).unwrap().text, "");
+    scenario.set_terminals(0, "").unwrap();
+    assert_eq!(scenario.to_bytes().unwrap(), file);
+
+    let text = ";\n#TERMINAL 0\n#INFORMATION\n新規\n#ENDTERMINAL 0\n";
+    scenario.set_terminals(0, text).unwrap();
+    let scenario = ScenarioFile::open(scenario.to_bytes().unwrap(), None).unwrap();
+    assert!(scenario.levels()[0].has_terminals);
+    assert_eq!(scenario.terminals(0).unwrap().text, text);
+}
+
+#[test]
+fn mistakes_leave_the_opened_terminals() {
+    let mut scenario = ScenarioFile::open(mac_scenario(), None).unwrap();
+    let text = scenario.terminals(0).unwrap().text;
+    let error = scenario.set_terminals(0, &text.replace("接続中", "😀"));
+    assert!(matches!(error, Err(Error::Unencodable { line: 4, .. })));
+    assert!(!scenario.is_changed());
+    assert!(scenario.set_terminals(5, &text).is_err());
+    assert!(scenario.terminals(5).is_err());
+}
+
+#[test]
+fn only_maps_with_distinct_levels_can_be_edited() {
+    let twice = wad(vec![level(1, "a", "a"), level(1, "b", "b")]);
+    for file in [
+        b"text".to_vec(),
+        wad(Vec::new()).to_bytes().unwrap(),
+        twice.to_bytes().unwrap(),
+    ] {
+        let result = ScenarioFile::open(file, None);
+        assert!(matches!(result, Err(Error::Invalid(_))));
+    }
+}
+
+#[test]
+fn terminal_pictures_are_found_like_in_the_game() {
+    // One color for each picture, to tell them apart.
+    let pict = |color: u8| {
+        let bitmap: Vec<u8> = [
+            &b"BM"[..],
+            &[0; 8],
+            &[
+                54, 0, 0, 0, 40, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 24, 0,
+            ],
+            &[0; 24],
+            &[color, color, color, 0],
+        ]
+        .concat();
+        crate::picture::from_file(&bitmap, false, None, PictureMode::Legacy)
+            .unwrap()
+            .data
+    };
+    let entry = |index, data| Level {
+        index,
+        directory_data: vec![0; 74],
+        chunks: vec![Chunk::new(resources::PICTURE, data)],
+    };
+    let mut first = level(0, "Start", "Start");
+    first.chunks.push(Chunk::new(resources::PICTURE, pict(1)));
+    let levels = vec![
+        first,
+        entry(5, pict(2)),
+        entry(6, pict(3)),
+        entry(10006, pict(4)),
+        entry(7, pict(5)),
+        entry(8, vec![0; 20]),
+    ];
+    let fork = ResourceFork {
+        attributes: 0,
+        resources: vec![resource(b"PICT", 7, None, &pict(6))],
+    };
+    let file = MacBinary {
+        data_fork: wad(levels).to_bytes().unwrap(),
+        resource_fork: fork.to_bytes().unwrap(),
+        ..MacBinary::default()
+    };
+    let scenario = ScenarioFile::open(file.to_bytes().unwrap(), None).unwrap();
+    for (id, color) in [(0, 1), (5, 2), (6, 4), (10006, 4), (7, 6)] {
+        let image = scenario.picture(id).unwrap().unwrap();
+        assert_eq!((image.width, image.height), (1, 1));
+        assert_eq!(image.format, ImageFormat::Png);
+        let expected = crate::picture::to_image(&pict(color)).unwrap();
+        assert_eq!(image, expected, "{id}");
+    }
+    assert_eq!(scenario.picture(9), Ok(None));
+    assert_eq!(scenario.picture(i16::MAX), Ok(None));
+    assert!(scenario.picture(8).is_err());
+}
+
+#[test]
+fn layouts_follow_the_edits() {
+    let mut scenario = ScenarioFile::open(mac_scenario(), None).unwrap();
+    let text = scenario.terminals(0).unwrap().text;
+    scenario
+        .set_terminals(0, &text.replace("接続中", "切断"))
+        .unwrap();
+    let layout = scenario.terminal_layout(0).unwrap();
+    assert_eq!(layout.len(), 2);
+    assert_eq!(layout[0].groups[0].lines[0][0].text, "切断");
+    assert!(scenario.terminal_layout(5).is_err());
+}
+
+/// Returns the width of the frame of each picture in both forks, by number.
+fn frame_widths(file: &[u8]) -> BTreeMap<i16, u16> {
+    let container = MacBinary::parse(file).unwrap().unwrap();
+    let mut resources = ResourceFork::parse(&container.resource_fork)
+        .unwrap()
+        .resources;
+    for level in entries(file) {
+        if let Some(data) = level.chunk(resources::PICTURE) {
+            resources.push(resource(b"PICT", level.index, None, data));
+        }
+    }
+    let width = |data: &[u8]| u16::from_be_bytes([data[8], data[9]]);
+    resources
+        .iter()
+        .map(|resource| (resource.id, width(&resource.data)))
+        .collect()
+}
+
+#[test]
+fn wide_terminal_pictures_get_their_frame() {
+    let pict = |width| {
+        crate::picture::from_file(
+            &png_file(width, [1, 2, 3]),
+            false,
+            None,
+            PictureMode::Legacy,
+        )
+        .unwrap()
+        .data
+    };
+    let text = ";\n#TERMINAL 0\n#LOGON 5\n#PICT 0\n#PICT 1\n#PICT 2 RIGHT\n#PICT 3 CENTER\n\
+                #PICT 4\n#ENDTERMINAL 0\n";
+    let mut first = level(0, "Start", "Start");
+    let chunk = terminal::from_text(text, ShiftJis).unwrap();
+    level::set_chunk(&mut first, Tag::TERMINAL, chunk);
+    first.chunks.push(Chunk::new(resources::PICTURE, pict(614)));
+    let pictures = [
+        (1, 614),
+        (2, 614),
+        (3, 614),
+        (4, 613),
+        (5, 614),
+        (6, 614),
+        (10001, 614),
+    ];
+    let fork = ResourceFork {
+        attributes: 0,
+        resources: pictures
+            .map(|(id, width)| resource(b"PICT", id, None, &pict(width)))
+            .to_vec(),
+    };
+    let file = MacBinary {
+        data_fork: wad(vec![first]).to_bytes().unwrap(),
+        resource_fork: fork.to_bytes().unwrap(),
+        ..MacBinary::default()
+    }
+    .to_bytes()
+    .unwrap();
+    // Not the centered ones, the narrower one and the one that no terminal shows.
+    let expected = BTreeMap::from([
+        (0, 307),
+        (1, 307),
+        (2, 307),
+        (3, 614),
+        (4, 613),
+        (5, 614),
+        (6, 614),
+        (10001, 307),
+    ]);
+
+    let scenario = ScenarioFile::open(file.clone(), None).unwrap();
+    let saved = scenario.to_bytes().unwrap();
+    assert_eq!(saved.len(), file.len());
+    assert_eq!(frame_widths(&saved), expected);
+    let again = ScenarioFile::open(saved.clone(), None).unwrap();
+    assert_eq!(again.to_bytes().unwrap(), saved);
+
+    let files = split(&file, None).unwrap().files;
+    for pictures in [None, Some(PictureMode::Embed)] {
+        let options = MergeOptions {
+            pictures,
+            ..MergeOptions::default()
+        };
+        let merged = merge(&files, options).unwrap();
+        assert!(merged.warnings.is_empty());
+        assert_eq!(frame_widths(&merged.data), expected);
+    }
 }

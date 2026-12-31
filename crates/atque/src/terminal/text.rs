@@ -6,12 +6,12 @@ use crate::encoding::TextEncoding;
 use crate::{Error, Result};
 
 /// Group flag: the picture is on the right.
-const RIGHT: i16 = 0x0001;
+pub(super) const RIGHT: i16 = 0x0001;
 /// Group flag: the picture is in the center, without text.
 pub(super) const CENTER: i16 = 0x0002;
 
 /// Type of the groups with a picture and text.
-const PICTURE: i16 = 12;
+pub(super) const PICTURE: i16 = 12;
 /// Type of the groups with text over the whole width.
 const INFORMATION: i16 = 4;
 
@@ -35,6 +35,11 @@ const GROUPS: [(&str, bool); 17] = [
     ("STATIC", true),
     ("TAG", true),
 ];
+
+/// Returns the name of a group type.
+pub(super) fn name(kind: usize) -> &'static str {
+    GROUPS[kind].0
+}
 
 /// Codes that turn a style bit on and off.
 const FACES: [(i16, char, char); 3] = [(1, 'B', 'b'), (2, 'I', 'i'), (4, 'U', 'u')];
@@ -120,10 +125,7 @@ fn write_body(
     encoding: TextEncoding,
     out: &mut String,
 ) -> Result<()> {
-    let mut end = group.start + group.length;
-    while end > group.start && terminal.text[end - 1] == 0 {
-        end -= 1;
-    }
+    let end = group.start + terminal.shown_text(group).len();
     let mut changes = terminal
         .changes
         .iter()

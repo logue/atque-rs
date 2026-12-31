@@ -89,9 +89,9 @@ atque-rs/
 │   │   │   ├── macbinary.rs      # MacBinary II
 │   │   │   ├── media.rs          # `medi` の種類の読み取り（書き換えはしない）
 │   │   │   ├── resource.rs       # リソースフォークと WAD 内のリソース
-│   │   │   ├── scenario.rs       # 分割と結合（scenario/ に設定、レベル、リソースの処理）
+│   │   │   ├── scenario.rs       # 分割と結合（scenario/ に設定、レベル、リソースの処理、結合済みファイルのターミナル編集）
 │   │   │   ├── str_list.rs       # `STR#` ⇄ UTF-8 テキスト
-│   │   │   ├── terminal.rs       # `term` ⇄ `.term.txt`（terminal/ に書式と行数計算）
+│   │   │   ├── terminal.rs       # `term` ⇄ `.term.txt`（terminal/ に書式、改行位置、プレビュー用データ）
 │   │   │   ├── tag.rs            # 4 文字のタグ（内部用）
 │   │   │   ├── encoding.rs       # Shift_JIS / MacRoman ⇄ UTF-8
 │   │   │   ├── picture.rs        # `PICT` ⇄ PNG / JPEG、BMP の読み取り、`clut` ⇄ `.act`（内部用）
@@ -266,6 +266,12 @@ Aleph One JP がゲーム内で使うフォントに合わせ、ターミナル�
 ### Phase 4: `wasm` feature & Web 版 Durandal Terminal Browser
 
 - [x] `picture/pict.rs`（単一ビットマップの `PICT` と `clut` の読み書き）を実装する。
+- [x] ターミナルエディタ用の API（`scenario::ScenarioFile`、`lint::check_text`）を実装する。結合済みのシナリオを開き、分割フォルダーを経由せずにターミナルだけを差し替える。
+  - 編集したレベルの `term` と WAD のチェックサム、位置情報だけが変わる。MacBinary のほかのヘッダー、リソースフォーク、ほかのチャンクは元のバイト列を保つ。
+  - 編集後も開いた時点の `term` と比べるため、テキストを元に戻せばバイト列も元に戻る。
+- [x] プレビュー用に、ターミナルのグループ、書式、改行位置を構造化データで返す API（`terminal::layout`）と、`#PICT` の画像を番号で取り出す API（`ScenarioFile::picture`）を実装する。
+  - 画像は Aleph One と同じ順で探す。番号に 20000、10000 を足した高色数版、元の番号の順で、それぞれリソースフォーク、WAD の順に見る。レベルと同じ番号の画像も取り出せる。
+  - 描画命令や複数の部品でできた `PICT` には未対応（§3.3）。
 - [ ] `wasm` feature（`src/wasm.rs`）による同期 Wasm API を公開し、`packages/atque` から npm パッケージとして提供する。
 - [ ] logue/alephone の `build_fonts.py` に源ノ等幅サブセット4書体を AlephJPTerminal へ改名する処理を追加する（name テーブルの書き換えを含む）。
 - [ ] AlephJPTerminal 4書体を WOFF2 に変換し、OFL のライセンス文と一緒に `packages/terminal-viewer/fonts/` に置く（§3.4）。
@@ -275,7 +281,11 @@ Aleph One JP がゲーム内で使うフォントに合わせ、ターミナル�
 
 - [x] `crates/app-core` に split / merge の Tauri コマンドを追加し、`crates/atque` のコア API を直接呼び出す。
 - [x] `app/ui` のサンプル画面（`MainContent.vue` と `echo_message` / `process_data` コマンド）を、split / merge の画面に置き換える。
-- [ ] `<marathon-terminal-viewer>` を組み込み、分割結果のプレビューを表示する。
+- [x] ターミナルの編集画面（`EditPanel.vue`、`TerminalPreview.vue`）を追加する。開いたシナリオはバックエンドが保持し、画面はレベルごとのテキストだけを持つ。
+  - 入力欄（`TerminalEditor.vue`）は `vue-codemirror6`、配色は `@c60/codemirror-theme` を使う。構文の色分け（`terminalLanguage.ts`）は表示だけに使い、間違いの判定は `crates/atque` の検査に任せる。
+  - プレビューは SVG で描く。1 文字ずつ位置を指定するため、フォントが違ってもゲームと同じ文字幅で並ぶ。
+  - 文字色は `Scripts` フォルダーの MML から読む（`terminal::text_colors`）。シナリオファイル内の MML とプラグインには未対応。
+- [ ] `<marathon-terminal-viewer>` ができたら、`TerminalPreview.vue` を置き換える。
 
 ## 5. 📚 Finalization Checklist
 
@@ -332,3 +342,6 @@ Aleph One JP がゲーム内で使うフォントに合わせ、ターミナル�
 - 2026-12-31: `picture` を実装。PNG の読み書きには `png` クレート（MIT OR Apache-2.0、Pure Rust）を採用。M1A1 と RubiconX の `PICT` 329 件がすべて PNG に変換でき、元の `PICT` を使わずに作り直しても画素が一致することを確認
 - 2026-12-31: 結合時に PNG を埋め込むモードを追加。Aleph One（1.12b1、JP の `merge-upstream-2026`）は `PICT` に直接入れた PNG を読めないため、JPEG 用の QuickTime 画像（`0x8200`）に PNG を入れる。エンジンがコーデック名 `jpeg` しか受け付けず、中身の形式は SDL_image が判別することを利用している。Aleph One JP が PNG を直接読めるようになれば、より単純な形式に変えられる
 - 2026-12-31: `.act`、`.wav`、`.bmp`、`.jpg` の変換を実装。元のバイト列に戻せないカラーテーブル（ゲーム本体のものなど）は `.bin` のまま残す
+- 2026-12-31: 分割時のレベルのフォルダー名を、レベル選択画面での名前（WAD のディレクトリ）から実際のレベル名（`Minf`）に変更。レベル選択画面での名前は `Level Select Names.txt` だけに書く
+- 2026-12-31: RubiconX の 614×266 の画像 11 件は、`PICT` の枠も 614 のため Aleph One で縮小される（実機で確認）。2019 年の JP 版も枠が 307 の場合だけ全幅で描画する。元の Atque は枠の異なる画像を変換せずに残すため、枠は画像を日本語版に差し替えたときに失われた可能性が高い。プレビューでは枠に関係なく全幅で表示し、枠がないことを知らせる
+- 2026-12-31: `CENTER` のない `#PICT` が参照する幅 614 の `PICT` には、結合時と編集画面での保存時に、枠 307 を自動で付ける方針に変更（ユーザーの決定）。「変更のないチャンクはバイト単位で維持する」原則の例外で、変わるのはヘッダーの枠の幅だけ。JPEG は対象外
