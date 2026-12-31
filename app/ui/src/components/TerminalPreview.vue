@@ -247,7 +247,7 @@ svg {
 // The colors of the screen are those of the game, not of the theme.
 .run {
   // Not the `font` shorthand, which would reset the bold and italic attributes.
-  font-family: 'Source Han Mono', 'Courier Prime', monospace;
+  font-family: 'Source Han Mono', 'Courier Prime', 'IBM Plex Mono', 'IBM Plex Sans JP', monospace;
   font-size: 12px;
   white-space: pre;
 }
