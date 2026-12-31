@@ -5,7 +5,7 @@ Atque-rs splits [Marathon](https://alephone.lhowon.org/) / Aleph One scenarios i
 - Check terminals for mistakes.
 - Scenarios in Shift_JIS and Mac OS Roman. The app is in English and Japanese.
 
-**Keep a copy of the original scenario.** This is an early version, and merged scenarios have had little testing in the game.
+**Keep a copy of the original scenario.** This is an early version.
 
 ## Downloads
 
@@ -22,6 +22,6 @@ The apps are not signed with a paid certificate, so Windows and macOS warn you t
 
 Marathon / Aleph Oneのシナリオを編集できるファイルに分割し、結合するアプリの最初のリリースです。分割せずにターミナルを編集し、プレビューで確かめることもできます。
 
-**元のシナリオは必ず残しておいてください。** 初期のバージョンのため、結合したシナリオのゲームでの確認はまだ十分ではありません。
+**元のシナリオは必ず残しておいてください。** まだ初期のバージョンです。
 
 初めて開くときにWindowsとmacOSで警告が表示されます。開き方は[デスクトップアプリ](https://logue.dev/atque-rs/ja/desktop-app.html)のページを参照してください。
