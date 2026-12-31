@@ -40,7 +40,7 @@ The editor colors directives and codes. The background of `$C0` to `$C7` is the 
 
 Levels with changes are marked with `*`, and all of them are saved together. Nothing can be saved while a level has errors.
 
-The preview comes closest to Aleph One JP if Source Han Mono is installed on your computer. Without it, Japanese text appears in IBM Plex Sans JP, which comes with the app. It shows only pictures that are in the scenario file. Pictures that are 614 pixels wide cover the whole terminal, with the text on top. If such a picture has lost its Cinemascope frame, Aleph One shows it smaller. A note says so, and saving adds the frame. **Save as** also does this without other changes.
+The preview uses the same font as Aleph One JP, also for bold and italic text. It comes with the app. For scenarios in Mac OS Roman, the preview uses Courier Prime if it is installed on your computer, and otherwise IBM Plex Mono. It shows only pictures that are in the scenario file. Pictures that are 614 pixels wide cover the whole terminal, with the text on top. If such a picture has lost its Cinemascope frame, Aleph One shows it smaller. A note says so, and saving adds the frame. **Save as** also does this without other changes.
 
 The text colors come from the [settings](#terminal-text-colors).
 

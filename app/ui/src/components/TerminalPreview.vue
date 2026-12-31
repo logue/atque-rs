@@ -178,6 +178,7 @@ const placeholder = computed(() => {
         v-for="(run, index) in runs"
         :key="index"
         class="run"
+        :class="{ english: encoding === 'mac-roman' }"
         :x="run.x"
         :y="run.y"
         :fill="run.fill"
@@ -236,6 +237,7 @@ ja:
 </i18n>
 
 <style lang="scss" scoped>
+@use 'sass:list';
 @use '@carbon/styles/scss/spacing' as *;
 @use '@carbon/styles/scss/type';
 
@@ -244,12 +246,49 @@ svg {
   inline-size: 100%;
 }
 
+// The fonts of Aleph One JP: Source Han Mono with the characters of Shift_JIS,
+// and with slanted Japanese characters, which no font has by itself. They are
+// only for the screen of the game. OFL.txt next to them is their license.
+$terminal-fonts: (
+  'Regular': (
+    400,
+    normal
+  ),
+  'RegularIt': (
+    400,
+    italic
+  ),
+  'Bold': (
+    700,
+    normal
+  ),
+  'BoldIt': (
+    700,
+    italic
+  )
+);
+
+@each $name, $style in $terminal-fonts {
+  @font-face {
+    font-family: 'AlephJP Terminal Mono';
+    font-weight: list.nth($style, 1);
+    font-style: list.nth($style, 2);
+    font-display: swap;
+    src: url('@/assets/fonts/AlephJPTerminalMono-#{$name}.woff2') format('woff2');
+  }
+}
+
 // The colors of the screen are those of the game, not of the theme.
 .run {
   // Not the `font` shorthand, which would reset the bold and italic attributes.
-  font-family: 'Source Han Mono', 'Courier Prime', 'IBM Plex Mono', 'IBM Plex Sans JP', monospace;
+  font-family: 'AlephJP Terminal Mono', 'IBM Plex Mono', 'IBM Plex Sans JP', monospace;
   font-size: 12px;
   white-space: pre;
+
+  // English scenarios are shown with the font of the English version.
+  &.english {
+    font-family: 'Courier Prime', 'IBM Plex Mono', monospace;
+  }
 }
 
 .placeholder {

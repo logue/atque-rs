@@ -119,7 +119,7 @@ atque-rs/
 │   │   ├── scripts/build-wasm.mjs
 │   │   └── src/                  # index.ts, types/, wasm/（build:wasm の生成物）
 │   └── terminal-viewer/          # Web Components `<marathon-terminal-viewer>`
-│       └── fonts/                # AlephJPTerminal（源ノ等幅派生, WOFF2）+ OFL ライセンス文
+│       └── fonts/                # AlephJP Terminal Mono（源ノ等幅派生, WOFF2）+ OFL ライセンス文
 ├── scripts/                      # ビルド・リリース・バージョン同期・翻訳チェック
 ├── docker/                       # Linux / Windows 用ビルド環境
 ├── vcpkg/                        # C/C++ ライブラリ（現時点では使わない）
@@ -211,16 +211,16 @@ Aleph One JP がゲーム内で使うフォントに合わせ、ターミナル�
 - **出典**: [logue/alephone `merge-upstream-2026` ブランチの `data/Japanese_Font/Subset Font/`](https://github.com/logue/alephone/tree/merge-upstream-2026/data/Japanese_Font/Subset%20Font)。Shift_JIS の範囲にサブセット化済み（1書体あたり約 1.7〜2.0 MB）。
 - **書体の対応**（Aleph One JP のフォント ID 22 = 元の Courier に相当）:
 
-  | ターミナルの書式   | 元のファイル                         | 改名後（予定）               |
-  | ------------------ | ------------------------------------ | ---------------------------- |
-  | 標準               | `SourceHanMono-Regular-subset.otf`   | `AlephJPTerminal-Regular`    |
-  | `$B`（ボールド）   | `SourceHanMono-Bold-subset.otf`      | `AlephJPTerminal-Bold`       |
-  | `$I`（イタリック） | `SourceHanMono-RegularIt-subset.otf` | `AlephJPTerminal-Italic`     |
-  | `$B` + `$I`        | `SourceHanMono-BoldIt-subset.otf`    | `AlephJPTerminal-BoldItalic` |
+  | ターミナルの書式   | 元のファイル                         | 改名後                          |
+  | ------------------ | ------------------------------------ | ------------------------------- |
+  | 標準               | `SourceHanMono-Regular-subset.otf`   | `AlephJPTerminalMono-Regular`   |
+  | `$B`（ボールド）   | `SourceHanMono-Bold-subset.otf`      | `AlephJPTerminalMono-Bold`      |
+  | `$I`（イタリック） | `SourceHanMono-RegularIt-subset.otf` | `AlephJPTerminalMono-RegularIt` |
+  | `$B` + `$I`        | `SourceHanMono-BoldIt-subset.otf`    | `AlephJPTerminalMono-BoldIt`    |
   - 源ノ等幅には和文のイタリックがないため、Aleph One JP では FontForge で 15 度傾けたものを使っている。同じファイルを使うことで、ゲーム内のイタリック表示と一致する。
 
 - **Web での配信**: OTF を WOFF2 に変換して `@font-face` で読み込む。4書体で合計 7 MB 程度になるため、`font-display: swap` と、使う書体だけを読み込む遅延ロードを検討する。Tauri 版も同じ CSS を使う。
-- **改名（AlephJPTerminal）**: サブセット化・傾けたイタリックは OFL 上の改変版にあたり、予約フォント名 "Source" を使えない。AlephJPSansMono と同様に、フォント名を **AlephJPTerminal** に変更したものを使う。
+- **改名（AlephJP Terminal Mono）**: サブセット化・傾けたイタリックは OFL 上の改変版にあたり、予約フォント名 "Source" を使えない。AlephJPSansMono と同様に、フォント名を **AlephJP Terminal Mono** に変更したものを使う。
   - ファイル名だけでなく、フォント内部の name テーブル（ファミリー名、フルネーム、PostScript 名など）も書き換える。
   - 改名は logue/alephone 側の `data/Japanese_Font/build_fonts.py` で行い、Aleph One JP の埋め込みフォントと atque-rs で同じファイルを共有する。
   - Aleph One JP はバイナリ埋め込みだが、OFL ではソフトウェアへの同梱も配布に含まれる。atque-rs の Web 版は WOFF2 をそのまま配信するため、改名は必須。
@@ -274,8 +274,9 @@ Aleph One JP がゲーム内で使うフォントに合わせ、ターミナル�
   - 画像は Aleph One と同じ順で探す。番号に 20000、10000 を足した高色数版、元の番号の順で、それぞれリソースフォーク、WAD の順に見る。レベルと同じ番号の画像も取り出せる。
   - 描画命令や複数の部品でできた `PICT` には未対応（§3.3）。
 - [ ] `wasm` feature（`src/wasm.rs`）による同期 Wasm API を公開し、`packages/atque` から npm パッケージとして提供する。
-- [ ] logue/alephone の `build_fonts.py` に源ノ等幅サブセット4書体を AlephJPTerminal へ改名する処理を追加する（name テーブルの書き換えを含む）。
-- [ ] AlephJPTerminal 4書体を WOFF2 に変換し、OFL のライセンス文と一緒に `packages/terminal-viewer/fonts/` に置く（§3.4）。
+- [x] logue/alephone の `build_fonts.py` に源ノ等幅サブセット4書体を AlephJP Terminal Mono へ改名する処理を追加する（name テーブルの書き換えを含む）。
+- [x] AlephJP Terminal Mono 4書体を WOFF2 に変換し、OFL のライセンス文と一緒に `app/ui/src/assets/fonts/` に置く（§3.4）。使うのはターミナルのプレビューだけ。
+- [ ] `packages/terminal-viewer` の作成時に、同じフォントを `packages/terminal-viewer/fonts/` でも使えるようにする。
 - [ ] Web Components（`<marathon-terminal-viewer>`）を実装する（実機準拠のレイヤー重ね合わせ描画、バイリンガル並列比較モード）。
 
 ### Phase 5: Tauri デスクトップアプリ
@@ -297,7 +298,7 @@ Aleph One JP がゲーム内で使うフォントに合わせ、ターミナル�
 
 ## 6. ❓ Open Questions
 
-- [x] **予約フォント名 "Source" の扱い**: 改変版として AlephJPTerminal に改名する（§3.4）。
+- [x] **予約フォント名 "Source" の扱い**: 改変版として AlephJP Terminal Mono に改名する（§3.4）。
 - [x] **Apple 拡張文字の扱い**: `encoding_rs` が扱う範囲で足りるため、特別な対応はしない。変換できない文字はエラーとして報告する。
 - [x] **ライセンス**: 現時点では MIT。フォールバック先は暫定で GPL-2.0。Atque は GPL-2.0-or-later と確認できたため、GPL-3.0 も選べる（§2.6）。
 - [x] **Directory Structure / 技術スタック**: fullerene-tauri-starter をベースとする（§2.5）。annealer 準拠の案は取りやめ。

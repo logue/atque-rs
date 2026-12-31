@@ -82,4 +82,6 @@ The name, version and URLs of the app come from `app.env`. After editing it, run
 
 ©2026 by Logue. Licensed under the [MIT License](LICENSE).
 
+The AlephJP Terminal Mono fonts in `app/ui/src/assets/fonts/` are a modified version of Source Han Mono, under the [SIL Open Font License 1.1](app/ui/src/assets/fonts/OFL.txt).
+
 [![GitHub Sponsors](https://img.shields.io/github/sponsors/logue?label=Sponsor&logo=github&color=ea4aaa)](https://github.com/sponsors/logue)
