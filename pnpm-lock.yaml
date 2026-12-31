@@ -188,6 +188,9 @@ snapshots:
 		"overrides": {
 			"parse5": ">=8.1.1",
 		},
+		"patchedDependencies": {
+			"@c60/codemirror-theme@0.2.0": "4bc9bda7656c447378f3a96696d339dcca2d6f2f20190814475aee541c909b6d",
+		},
 	},
 
 	"projects": {
