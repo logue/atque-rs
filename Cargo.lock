@@ -307,6 +307,7 @@ dependencies = [
  "tauri-plugin-opener",
  "tauri-plugin-os",
  "thiserror 2.0.24",
+ "toml",
 ]
 
 [[package]]

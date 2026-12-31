@@ -3,13 +3,14 @@ import { computed } from 'vue';
 
 import AppBarMenuComponent from '@/components/AppBarMenuComponent.vue';
 import MainContent from '@/components/MainContent.vue';
-import { useConfigStore, useGlobalStore } from '@/store';
+import { useConfigStore, useGlobalStore, useTerminalColorStore } from '@/store';
 
 /** Global Store */
 const globalStore = useGlobalStore();
 
 // Applies the saved theme and locale to the document.
 useConfigStore();
+void useTerminalColorStore().load();
 
 /** Title - Get from rstack.config.ts define */
 const title = __APP_NAME__;

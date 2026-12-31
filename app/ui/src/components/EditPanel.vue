@@ -18,6 +18,7 @@ import {
 } from '@/composables/useAppCommands';
 import { useFileSystem } from '@/composables/useFileSystem';
 import { useTask } from '@/composables/useTask';
+import { useTerminalColorStore } from '@/store';
 
 import OptionField from './OptionField.vue';
 import PathField from './PathField.vue';
@@ -32,6 +33,7 @@ const DELAY = 250;
 
 const { t, n, locale } = useI18n();
 const { selectFiles, saveFile } = useFileSystem();
+const colorStore = useTerminalColorStore();
 const { openTerminals, readTerminals, previewTerminals, terminalPicture, saveTerminals } =
   useAppCommands();
 const { report: opened, error: openError, run: runOpen } = useTask<OpenedScenario>();
@@ -289,7 +291,7 @@ onUnmounted(() => {
           v-model="text"
           v-model:line="cursorLine"
           :label="t('text')"
-          :colors="opened.colors"
+          :colors="colorStore.colors"
           :findings="findings"
         />
         <div class="side">
@@ -297,7 +299,7 @@ onUnmounted(() => {
             v-if="group"
             :group="group"
             :encoding="opened.encoding"
-            :colors="opened.colors"
+            :colors="colorStore.colors"
             :picture="pictures.get(pictureId ?? NaN)?.picture ?? null"
             :picture-error="pictures.get(pictureId ?? NaN)?.error ?? ''"
           />

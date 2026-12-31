@@ -6,6 +6,7 @@ mod command;
 /// never touches the file system.
 #[path = "../../atque/src/bin/atque/files.rs"]
 mod files;
+mod settings;
 
 fn main() {
     tauri::Builder::default()
@@ -20,11 +21,14 @@ fn main() {
         // Register command handlers
         .invoke_handler(tauri::generate_handler![
             command::get_app_version,
+            command::import_terminal_colors,
             command::lint_terminals,
+            command::load_terminal_colors,
             command::merge_scenario,
             command::open_terminals,
             command::preview_terminals,
             command::read_terminals,
+            command::save_terminal_colors,
             command::save_terminals,
             command::split_scenario,
             command::terminal_picture

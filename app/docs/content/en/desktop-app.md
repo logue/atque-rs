@@ -36,7 +36,33 @@ Levels with changes are marked with `*`, and all of them are saved together. Not
 
 The preview uses the fonts of your computer. It comes closest to Aleph One JP if Source Han Mono is installed. It shows only pictures that are in the scenario file. Pictures that are 614 pixels wide cover the whole terminal, with the text on top. If such a picture has lost its Cinemascope frame, Aleph One shows it smaller. A note says so, and saving adds the frame. **Save as** also does this without other changes.
 
-The text colors follow the MML in the `Scripts` folder next to the scenario or one folder above. In `<interface>`, the `<color>` elements 18 to 25 are the colors of `$C0` to `$C7`. Changes by plugins or by MML inside the scenario file are not shown.
+The text colors come from the [settings](#terminal-text-colors).
+
+### Terminal Text Colors
+
+Open **Settings** with the gear button at the top, and select the **Terminal text colors** for the editor and the preview. Scenario files do not change.
+
+- **Marathon**: the default colors of the game. The app starts with them.
+- **Marathon RubiconX**: the colors of RubiconX, where `$C4`, `$C5` and `$C7` are different.
+- **Custom**: you can change each color of `$C0` to `$C7`.
+
+To use the colors of another scenario, press **Import from MML** and choose an MML file, for example from the `Scripts` folder of the scenario. Only the colors that the file sets replace the current ones, and the result is saved as Custom. The previous custom colors are lost. The app reads the `<color>` elements 18 to 25 in `<interface>`.
+
+The settings are saved in `settings.toml` in this folder:
+
+| System  | Folder                                             |
+| ------- | -------------------------------------------------- |
+| Windows | `%APPDATA%\dev.logue.atque-rs`                     |
+| macOS   | `~/Library/Application Support/dev.logue.atque-rs` |
+| Linux   | `~/.config/dev.logue.atque-rs`                     |
+
+```toml
+[terminal-colors]
+scheme = "custom" # marathon, rubicon or custom
+custom = ["#00ff00", "#ffffff", "#ff0000", "#009c00", "#a4adeb", "#a5a5a5", "#af0000", "#7177a3"]
+```
+
+If you edit this file yourself, restart the app to use the changes.
 
 ## Check Terminals
 

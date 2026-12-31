@@ -9,7 +9,7 @@ mod layout;
 mod preview;
 pub(crate) mod text;
 
-pub use colors::{Rgb, text_colors};
+pub use colors::{MARATHON_COLORS, RUBICON_COLORS, Rgb, override_colors};
 pub use preview::{
     GroupKind, GroupLayout, Placement, TerminalLayout, TextRun, group_lines, layout,
 };

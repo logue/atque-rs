@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it } from 'rstack/test';
 import { mockIPC, mockWindows } from '@tauri-apps/api/mocks';
 import CodeMirror from 'vue-codemirror6';
 
-import { useGlobalStore } from '@/store';
+import { useGlobalStore, useTerminalColorStore } from '@/store';
 
 import EditPanel from '../EditPanel.vue';
 import LintPanel from '../LintPanel.vue';
@@ -71,8 +71,12 @@ beforeEach(() => {
     // Tauri rejects with the plain string of the command.
     if (failure) return Promise.reject(failure);
     if (command === 'split_scenario') return { count: 3, warnings: ['a: ignored'] };
+    if (command === 'load_terminal_colors') {
+      const marathon = ['#0f0', '#fff'];
+      return { scheme: 'marathon', custom: [], marathon, rubicon: [], error: null };
+    }
     if (command === 'open_terminals') {
-      return { encoding: 'shift-jis', warning: null, colors: ['#0f0', '#fff'], levels };
+      return { encoding: 'shift-jis', warning: null, levels };
     }
     if (command === 'read_terminals') return { text: 'one\ntwo', incomplete: [] };
     if (command === 'preview_terminals') return preview;
@@ -320,6 +324,7 @@ describe('EditPanel', () => {
       ]
     };
     const panel = await openScenario();
+    await useTerminalColorStore().load();
     expect(panel.get('svg').text()).toBe('aあb');
     // Half-width characters have 8 pixels, full-width ones 12.
     expect(panel.get('.run').attributes('x')).toBe('72 80 92');
