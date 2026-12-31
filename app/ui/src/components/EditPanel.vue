@@ -16,7 +16,7 @@ import {
   type Picture,
   useAppCommands
 } from '@/composables/useAppCommands';
-import { useFileSystem } from '@/composables/useFileSystem';
+import { extensionFilters, SCENARIO_EXTENSIONS, useFileSystem } from '@/composables/useFileSystem';
 import { useTask } from '@/composables/useTask';
 import { useTerminalColorStore } from '@/store';
 
@@ -32,7 +32,7 @@ const ENCODINGS = ['auto', 'shift-jis', 'mac-roman', 'utf-8'] as const;
 const DELAY = 250;
 
 const { t, n, locale } = useI18n();
-const { selectFiles, saveFile } = useFileSystem();
+const { saveFile } = useFileSystem();
 const colorStore = useTerminalColorStore();
 const { openTerminals, readTerminals, previewTerminals, terminalPicture, saveTerminals } =
   useAppCommands();
@@ -163,11 +163,9 @@ const open = async (path: string) => {
   if (first) level.value = String(first.index);
 };
 
-/** Asks for the scenario to edit. */
-const chooseScenario = async () => {
-  const path = await selectFiles();
-  if (typeof path !== 'string' || !(await mayDiscard())) return;
-  await open(path);
+/** Opens the chosen scenario, unless there are changes to keep. */
+const chooseScenario = async (path: string) => {
+  if (await mayDiscard()) await open(path);
 };
 
 /** Opens the scenario again with the selected encoding. */
@@ -193,7 +191,10 @@ const save = async () => {
 const saveAs = async () => {
   // Not the plain name, so that the original scenario stays.
   const suggested = scenario.value.replace(/([^\\/])(\.[^.\\/]+)?$/, '$1 edited$2');
-  const path = await saveFile({ defaultPath: destination.value || suggested });
+  const path = await saveFile({
+    defaultPath: destination.value || suggested,
+    filters: extensionFilters(SCENARIO_EXTENSIONS)
+  });
   if (path === null) return;
   destination.value = path;
   await save();
@@ -263,6 +264,8 @@ onUnmounted(() => {
         :path="scenario"
         :button="t('choose_scenario')"
         :icon="Document16"
+        mode="open"
+        :extensions="SCENARIO_EXTENSIONS"
         @choose="chooseScenario"
       />
       <option-field

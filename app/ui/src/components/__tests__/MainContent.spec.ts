@@ -25,6 +25,8 @@ let findings: Finding[] = [];
 let preview: Preview = { findings: [], groups: [] };
 /** Error of the split and merge commands, or an empty string. */
 let failure = '';
+/** Options of the last file dialog. */
+let dialog: { directory?: boolean; defaultPath?: string; filters?: unknown } = {};
 
 /** Levels of the opened scenario. */
 const levels = [
@@ -66,6 +68,9 @@ beforeEach(() => {
   mockWindows('main');
   mockIPC((command, args) => {
     if (command.startsWith('plugin:event|')) return 1;
+    if (/^plugin:dialog\|(open|save)$/.test(command)) {
+      ({ options: dialog } = args as { options: typeof dialog });
+    }
     if (command in answers) return answers[command];
     calls.push([command, args]);
     // Tauri rejects with the plain string of the command.
@@ -85,6 +90,32 @@ beforeEach(() => {
     if (command === 'lint_terminals') return findings;
     if (command === 'merge_scenario') return { size: 1234, warnings: [] };
     return undefined;
+  });
+});
+
+describe('File dialogs', () => {
+  const both = [{ name: '*.sceA, *.imgA', extensions: ['sceA', 'imgA'] }];
+  const scenarios = [{ name: '*.sceA', extensions: ['sceA'] }];
+
+  it('limit the files to split, merge and edit by their extension', async () => {
+    const content = mountContent();
+    await press(content.getComponent(SplitPanel), 'Choose file');
+    expect(dialog.filters).toEqual(both);
+
+    const merge = content.getComponent(MergePanel);
+    answers['plugin:dialog|open'] = '/maps/A';
+    await press(merge, 'Choose folder');
+    expect(dialog.directory).toBe(true);
+    expect(dialog.filters).toBeUndefined();
+    await press(merge, 'Choose destination');
+    expect(dialog).toMatchObject({ defaultPath: '/maps/A merged.sceA', filters: both });
+
+    const edit = content.getComponent(EditPanel);
+    answers['plugin:dialog|open'] = '/maps/A.sceA';
+    await press(edit, 'Choose file');
+    expect(dialog.filters).toEqual(scenarios);
+    await press(edit, 'Save as');
+    expect(dialog).toMatchObject({ defaultPath: '/maps/A edited.sceA', filters: scenarios });
   });
 });
 

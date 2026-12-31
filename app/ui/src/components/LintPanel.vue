@@ -6,14 +6,12 @@ import Folder16 from '@carbon/icons/es/folder/16.js';
 import SpellCheck16 from '@carbon/icons/es/spell-check/16.js';
 
 import { type Finding, useAppCommands } from '@/composables/useAppCommands';
-import { useFileSystem } from '@/composables/useFileSystem';
 import { useTask } from '@/composables/useTask';
 
 import PathField from './PathField.vue';
 import TaskResult from './TaskResult.vue';
 
 const { t, n } = useI18n();
-const { selectFolder } = useFileSystem();
 const { lintTerminals } = useAppCommands();
 const { report, error, reset, run } = useTask<Finding[]>();
 
@@ -38,10 +36,8 @@ const summary = computed(() => {
   return count === 0 ? t('clean') : t('found', { count: n(count) }, count);
 });
 
-/** Asks for the folder to check. */
-const chooseFolder = async () => {
-  const path = await selectFolder();
-  if (path === null) return;
+/** Takes the chosen folder to check. */
+const chooseFolder = (path: string) => {
   reset();
   folder.value = path;
 };
@@ -58,6 +54,7 @@ const lint = () => run(() => lintTerminals(folder.value));
       :path="folder"
       :button="t('choose_folder')"
       :icon="Folder16"
+      mode="folder"
       @choose="chooseFolder"
     />
     <cds-button class="run" :disabled.prop="!folder" @click="lint">

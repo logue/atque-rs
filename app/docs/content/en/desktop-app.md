@@ -6,14 +6,14 @@ There are no ready-made downloads yet. See the build page for your operating sys
 
 ## Split
 
-1. On the **Split** tab, choose the scenario file. The app suggests a folder next to it.
+1. On the **Split** tab, choose the scenario file (`.sceA`) or images file (`.imgA`). The app suggests a folder next to it.
 2. To use another folder, choose one. It must be new or empty, so that edited files are never overwritten.
 3. For English scenarios, set **Text encoding** to Mac OS Roman.
 4. Press **Split**.
 
 ## Merge
 
-1. On the **Merge** tab, choose the folder, then the destination file. Keep the original scenario, and save under another name.
+1. On the **Merge** tab, choose the folder, then the destination file (`.sceA` or `.imgA`). For a folder split from an images file, change the extension of the destination to `.imgA`. Keep the original scenario, and save under another name.
 2. Change **Text encoding** and **PNG pictures** if needed. By default, the settings in `atque.toml` apply.
 3. Press **Merge**.
 
@@ -25,7 +25,7 @@ If something is wrong, the app shows the file to fix and writes no scenario. War
 
 On the **Edit terminals** tab, you can edit the terminals of a scenario file without splitting it. Everything else in the file stays the same, except for the frame of wide pictures (see below).
 
-1. Choose the scenario file, then a **Level**. For English scenarios, set **Text encoding** to Mac OS Roman.
+1. Choose the scenario file (`.sceA`), then a **Level**. For English scenarios, set **Text encoding** to Mac OS Roman.
 2. Edit the text. It has the same format as the `.term.txt` files. The preview next to it shows the group that the cursor is in, with the line breaks of the game.
 3. Mistakes are listed below the preview. Press one to move the cursor there. They are also marked in the text.
 4. Press **Save**. The first time, the app asks for a file; keep the original scenario. After that, it replaces the same file without asking.

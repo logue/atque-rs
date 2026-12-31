@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import DocumentExport16 from '@carbon/icons/es/document--export/16.js';
@@ -12,7 +12,7 @@ import {
   type PictureMode,
   useAppCommands
 } from '@/composables/useAppCommands';
-import { useFileSystem } from '@/composables/useFileSystem';
+import { SPLITTABLE_EXTENSIONS } from '@/composables/useFileSystem';
 import { useTask } from '@/composables/useTask';
 
 import OptionField from './OptionField.vue';
@@ -26,7 +26,6 @@ const ENCODINGS = ['auto', 'shift-jis', 'mac-roman'] as const;
 const PICTURES = ['auto', 'legacy', 'embed'] as const;
 
 const { t, n } = useI18n();
-const { selectFolder, saveFile } = useFileSystem();
 const { mergeScenario } = useAppCommands();
 const { report, error, reset, run } = useTask<MergeReport>();
 
@@ -39,22 +38,23 @@ const encoding = ref<Encoding | 'auto'>('auto');
 /** Selected way to store pictures */
 const pictures = ref<PictureMode | 'auto'>('auto');
 
-/** Asks for the folder to merge. */
-const chooseFolder = async () => {
-  const path = await selectFolder();
-  if (path === null) return;
+/** Path that the dialog for the destination starts with */
+const suggestion = computed(() => {
+  if (scenario.value) return scenario.value;
+  // Not the plain name, which is often the original scenario.
+  return folder.value ? `${folder.value} merged.sceA` : undefined;
+});
+
+/** Takes the chosen folder to merge. */
+const chooseFolder = (path: string) => {
   reset();
   // Do not replace the scenario of another folder.
   if (path !== folder.value) scenario.value = '';
   folder.value = path;
 };
 
-/** Asks for the scenario file to write. The dialog confirms a replacement. */
-const chooseScenario = async () => {
-  // Not the plain name, which is often the original scenario.
-  const suggested = folder.value ? `${folder.value} merged.sceA` : undefined;
-  const path = await saveFile({ defaultPath: scenario.value || suggested });
-  if (path === null) return;
+/** Takes the chosen file to write. The dialog has confirmed a replacement. */
+const chooseScenario = (path: string) => {
   reset();
   scenario.value = path;
 };
@@ -79,6 +79,7 @@ const merge = () =>
       :path="folder"
       :button="t('choose_folder')"
       :icon="Folder16"
+      mode="folder"
       @choose="chooseFolder"
     />
     <path-field
@@ -86,6 +87,9 @@ const merge = () =>
       :path="scenario"
       :button="t('choose_scenario')"
       :icon="DocumentExport16"
+      mode="save"
+      :extensions="SPLITTABLE_EXTENSIONS"
+      :suggestion="suggestion"
       :helper="t('scenario_hint')"
       @choose="chooseScenario"
     />

@@ -7,7 +7,7 @@ import Document16 from '@carbon/icons/es/document/16.js';
 import Folder16 from '@carbon/icons/es/folder/16.js';
 
 import { type Encoding, type SplitReport, useAppCommands } from '@/composables/useAppCommands';
-import { useFileSystem } from '@/composables/useFileSystem';
+import { SPLITTABLE_EXTENSIONS } from '@/composables/useFileSystem';
 import { useTask } from '@/composables/useTask';
 
 import OptionField from './OptionField.vue';
@@ -18,7 +18,6 @@ import TaskResult from './TaskResult.vue';
 const ENCODINGS = ['auto', 'shift-jis', 'mac-roman', 'utf-8'] as const;
 
 const { t, n } = useI18n();
-const { selectFiles, selectFolder } = useFileSystem();
 const { splitScenario } = useAppCommands();
 const { report, error, reset, run } = useTask<SplitReport>();
 
@@ -29,10 +28,8 @@ const folder = ref('');
 /** Selected encoding */
 const encoding = ref<Encoding | 'auto'>('auto');
 
-/** Asks for the scenario, and suggests a folder next to it. */
-const chooseScenario = async () => {
-  const path = await selectFiles();
-  if (typeof path !== 'string') return;
+/** Takes the chosen scenario, and suggests a folder next to it. */
+const chooseScenario = (path: string) => {
   reset();
   scenario.value = path;
   const stem = path.replace(/([^\\/])\.[^.\\/]+$/, '$1');
@@ -40,10 +37,8 @@ const chooseScenario = async () => {
   folder.value = stem === path ? `${path} Files` : stem;
 };
 
-/** Asks for the folder to write. */
-const chooseFolder = async () => {
-  const path = await selectFolder();
-  if (path === null) return;
+/** Takes the chosen folder to write. */
+const chooseFolder = (path: string) => {
   reset();
   folder.value = path;
 };
@@ -63,6 +58,8 @@ const split = () =>
       :path="scenario"
       :button="t('choose_scenario')"
       :icon="Document16"
+      mode="open"
+      :extensions="SPLITTABLE_EXTENSIONS"
       @choose="chooseScenario"
     />
     <path-field
@@ -70,6 +67,7 @@ const split = () =>
       :path="folder"
       :button="t('choose_folder')"
       :icon="Folder16"
+      mode="folder"
       :helper="t('folder_hint')"
       @choose="chooseFolder"
     />
