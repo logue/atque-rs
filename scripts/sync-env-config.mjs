@@ -26,16 +26,18 @@ const writeJson = (relativePath, data) => {
 };
 
 /**
- * Update first crate package version in Cargo.toml.
+ * Update the package version of both crates in their Cargo.toml.
  *
  * @param {string} version Version string.
  * @returns {void}
  */
 const syncCargoVersion = version => {
-  const cargoPath = path.join(projectRoot, 'crates/app-core/Cargo.toml');
-  const current = readFileSync(cargoPath, 'utf-8');
-  const updated = current.replace(/^version = ".*"/m, `version = "${version}"`);
-  writeFileSync(cargoPath, updated, 'utf-8');
+  for (const crate of ['app-core', 'atque']) {
+    const cargoPath = path.join(projectRoot, 'crates', crate, 'Cargo.toml');
+    const current = readFileSync(cargoPath, 'utf-8');
+    const updated = current.replace(/^version = ".*"/m, `version = "${version}"`);
+    writeFileSync(cargoPath, updated, 'utf-8');
+  }
 };
 
 /**
