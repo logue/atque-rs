@@ -8,7 +8,7 @@ mod level;
 mod merge;
 mod names;
 mod resources;
-mod settings;
+pub(crate) mod settings;
 mod split;
 
 use std::collections::BTreeMap;
@@ -146,7 +146,7 @@ fn at<T>(path: &str, result: Result<T>) -> Result<T> {
 }
 
 /// Reads a UTF-8 text file, without a byte order mark.
-fn read_text(data: &[u8]) -> Result<String> {
+pub(crate) fn read_text(data: &[u8]) -> Result<String> {
     let text = TextEncoding::Utf8.decode(data)?;
     Ok(match text.strip_prefix('\u{FEFF}') {
         Some(text) => text.to_owned(),

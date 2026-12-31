@@ -12,6 +12,8 @@ pub(super) const CENTER: i16 = 0x0002;
 
 /// Type of the groups with a picture and text.
 const PICTURE: i16 = 12;
+/// Type of the groups with text over the whole width.
+const INFORMATION: i16 = 4;
 
 /// Name of each group type, and whether an argument follows it.
 const GROUPS: [(&str, bool); 17] = [
@@ -38,7 +40,7 @@ const GROUPS: [(&str, bool); 17] = [
 const FACES: [(i16, char, char); 3] = [(1, 'B', 'b'), (2, 'I', 'i'), (4, 'U', 'u')];
 
 /// A line that starts with `#` and a known name.
-enum Directive<'a> {
+pub(crate) enum Directive<'a> {
     Terminal(&'a str),
     EndTerminal,
     Group(i16, &'a str),
@@ -50,7 +52,7 @@ pub(super) fn has_argument(kind: i16) -> bool {
 }
 
 /// Recognizes a directive. Other lines that start with `#` are plain text.
-fn directive(line: &str) -> Option<Directive<'_>> {
+pub(crate) fn directive(line: &str) -> Option<Directive<'_>> {
     let line = line.strip_prefix('#')?;
     let after = |name: &str| {
         line.strip_prefix(name)
@@ -65,6 +67,18 @@ fn directive(line: &str) -> Option<Directive<'_>> {
     (0..)
         .zip(GROUPS)
         .find_map(|(kind, (name, _))| Some(Directive::Group(kind, after(name)?)))
+}
+
+/// Returns all names that can follow a `#`.
+pub(crate) fn directive_names() -> impl Iterator<Item = &'static str> {
+    ["TERMINAL", "ENDTERMINAL"]
+        .into_iter()
+        .chain(GROUPS.map(|(name, _)| name))
+}
+
+/// Returns the length of a style or color code at the start of the text.
+pub(crate) fn code_length(text: &str) -> Option<usize> {
+    code(text).map(|(length, _)| length)
 }
 
 /// Writes a terminal as text.
@@ -234,68 +248,141 @@ fn code(text: &str) -> Option<(usize, impl Fn(&mut Style) + use<>)> {
 ///
 /// [`Error::TerminalSyntax`] or [`Error::Unencodable`], which name the line.
 pub(super) fn read(text: &str, first: usize, encoding: TextEncoding) -> Result<Vec<Terminal>> {
+    let scan = scan(&normalize(text), first, encoding);
+    match scan.mistakes.into_iter().next() {
+        Some((_, error)) => Err(error),
+        None => Ok(scan
+            .terminals
+            .into_iter()
+            .map(|(_, terminal)| terminal)
+            .collect()),
+    }
+}
+
+/// Removes a byte order mark and makes all line ends LF.
+pub(crate) fn normalize(text: &str) -> String {
     let text = text.strip_prefix('\u{FEFF}').unwrap_or(text);
-    let text = text.replace("\r\n", "\n").replace('\r', "\n");
-    // Checks the text as a whole, so that errors have its line and column.
-    encoding.encode(&text)?;
+    text.replace("\r\n", "\n").replace('\r', "\n")
+}
+
+/// Everything that is found in a file, even if it has mistakes.
+pub(super) struct Scan {
+    /// The terminals, with the line where each starts.
+    pub terminals: Vec<(usize, Terminal)>,
+    /// The mistakes with their lines: first characters that the encoding does
+    /// not have, then others. The terminals are only right if there are none.
+    pub mistakes: Vec<(usize, Error)>,
+}
+
+/// Reads all terminals of a file and goes on after mistakes, in a way that one
+/// mistake is not reported again and again.
+///
+/// # Arguments
+///
+/// * `text` - Content of the file, after [`normalize`].
+/// * `first` - Number of the first terminal.
+/// * `encoding` - Encoding of the text in the terminals.
+pub(super) fn scan(text: &str, first: usize, encoding: TextEncoding) -> Scan {
+    let mut mistakes = Vec::new();
+    for (content, line) in text.lines().zip(1..) {
+        if let Err(Error::Unencodable {
+            encoding,
+            character,
+            column,
+            ..
+        }) = encoding.encode(content)
+        {
+            let error = Error::Unencodable {
+                encoding,
+                character,
+                line,
+                column,
+            };
+            mistakes.push((line, error));
+        }
+    }
 
     let mut terminals = Vec::new();
     // The terminal that is being read, and the line where it starts.
-    let mut open: Option<(Builder, usize)> = None;
+    let mut open: Option<(usize, Builder)> = None;
+    let mut next = first;
+    let mut outside = false;
     for (line, number) in text.lines().zip(1..) {
-        let error = |reason| {
-            Err(Error::TerminalSyntax {
+        let mut mistake = |reason| {
+            let error = Error::TerminalSyntax {
                 line: number,
                 reason,
-            })
+            };
+            mistakes.push((number, error));
         };
         if line.starts_with(';') {
             continue;
         }
         if line.contains('\0') {
-            return error("the line has a NUL character");
+            mistake("the line has a NUL character");
         }
         match (directive(line), &mut open) {
-            (Some(Directive::Terminal(rest)), None) => {
-                match rest.trim().parse::<usize>() {
-                    Ok(id) if id == first + terminals.len() => {}
-                    Ok(_) => return error("#TERMINAL numbers must count up from 0"),
-                    Err(_) => return error("#TERMINAL needs a number"),
+            (Some(Directive::Terminal(rest)), _) => {
+                if let Some((start, builder)) = open.take() {
+                    mistake("#ENDTERMINAL is missing before this #TERMINAL");
+                    terminals.push((start, builder.finish()));
                 }
-                open = Some((Builder::new(encoding), number));
-            }
-            (Some(Directive::Terminal(_)), Some(_)) => {
-                return error("#ENDTERMINAL is missing before this #TERMINAL");
+                match rest.trim().parse::<usize>() {
+                    Ok(id) if id == next => {}
+                    Ok(id) => {
+                        mistake("#TERMINAL numbers must count up from 0");
+                        next = id;
+                    }
+                    Err(_) => mistake("#TERMINAL needs a number"),
+                }
+                next = next.saturating_add(1);
+                outside = false;
+                open = Some((number, Builder::new(encoding)));
             }
             (Some(Directive::EndTerminal), Some(_)) => {
-                terminals.extend(open.take().map(|(builder, _)| builder.finish()));
+                terminals.extend(
+                    open.take()
+                        .map(|(start, builder)| (start, builder.finish())),
+                );
             }
-            (Some(Directive::Group(kind, rest)), Some((builder, _))) => {
-                match parse_arguments(kind, rest) {
-                    Ok((argument, flags)) => builder.start_group(kind, argument, flags),
-                    Err(reason) => return error(reason),
-                }
+            (Some(Directive::Group(kind, rest)), Some((_, builder))) => {
+                let (argument, flags) = parse_arguments(kind, rest).unwrap_or_else(|reason| {
+                    mistake(reason);
+                    (-1, 0)
+                });
+                builder.start_group(kind, argument, flags);
             }
-            (None, Some((builder, _))) => match builder.current() {
+            (None, Some((_, builder))) => match builder.current() {
                 None if line.is_empty() => {}
-                None => return error("text must follow a group, such as #INFORMATION"),
+                None => {
+                    mistake("text must follow a group, such as #INFORMATION");
+                    builder.start_group(INFORMATION, -1, 0);
+                }
                 Some(group) if group.kind == PICTURE && group.flags & CENTER != 0 => {
                     if !line.is_empty() {
-                        return error("a centered #PICT cannot have text");
+                        mistake("a centered #PICT cannot have text");
+                        group.flags = 0;
                     }
                 }
-                Some(_) => builder.add_line(line)?,
+                Some(_) => builder.add_line(line),
             },
             (None, None) if line.is_empty() => {}
-            (_, None) => return error("expected #TERMINAL"),
+            (_, None) => {
+                if !outside {
+                    mistake("expected #TERMINAL");
+                }
+                outside = true;
+            }
         }
     }
-    match open {
-        Some((_, line)) => Err(Error::TerminalSyntax {
-            line,
-            reason: "#ENDTERMINAL is missing for this #TERMINAL",
-        }),
-        None => Ok(terminals),
+    if let Some((line, builder)) = open {
+        let reason = "#ENDTERMINAL is missing for this #TERMINAL";
+        mistakes.push((line, Error::TerminalSyntax { line, reason }));
+        terminals.push((line, builder.finish()));
+    }
+    Scan {
+        terminals,
+        mistakes,
     }
 }
 
@@ -345,8 +432,8 @@ impl Builder {
     }
 
     /// Returns the group that is being read.
-    fn current(&self) -> Option<&Group> {
-        self.terminal.groups.last()
+    fn current(&mut self) -> Option<&mut Group> {
+        self.terminal.groups.last_mut()
     }
 
     fn start_group(&mut self, kind: i16, argument: i16, flags: i16) {
@@ -371,7 +458,9 @@ impl Builder {
         }
     }
 
-    fn add_line(&mut self, line: &str) -> Result<()> {
+    /// Adds a line of text. The caller has reported characters that cannot be
+    /// encoded; they are left out here.
+    fn add_line(&mut self, line: &str) {
         let mut rest = line;
         while !rest.is_empty() {
             if let Some((length, apply)) = code(rest) {
@@ -389,12 +478,12 @@ impl Builder {
                 .skip(1)
                 .find(|&(_, character)| character == '$')
                 .map_or(rest.len(), |(index, _)| index);
-            let bytes = self.encoding.encode(&rest[..length])?;
-            self.terminal.text.extend(bytes);
+            if let Ok(bytes) = self.encoding.encode(&rest[..length]) {
+                self.terminal.text.extend(bytes);
+            }
             rest = &rest[length..];
         }
         self.terminal.text.push(b'\r');
-        Ok(())
     }
 
     fn finish(mut self) -> Terminal {

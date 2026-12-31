@@ -6,14 +6,19 @@ import { mockIPC } from '@tauri-apps/api/mocks';
 
 import { useGlobalStore } from '@/store';
 
+import LintPanel from '../LintPanel.vue';
 import MainContent from '../MainContent.vue';
 import MergePanel from '../MergePanel.vue';
 import SplitPanel from '../SplitPanel.vue';
+
+import type { Finding } from '@/composables/useAppCommands';
 
 /** Calls of the split and merge commands during a test. */
 let calls: [string, unknown][] = [];
 /** Answers of the dialogs, by command. */
 let answers: Record<string, string | null> = {};
+/** Findings of the lint command. */
+let findings: Finding[] = [];
 /** Error of the split and merge commands, or an empty string. */
 let failure = '';
 
@@ -45,6 +50,7 @@ const notice = (panel: Panel) =>
 beforeEach(() => {
   calls = [];
   failure = '';
+  findings = [];
   answers = { 'plugin:dialog|open': null, 'plugin:dialog|save': null };
   mockIPC((command, args) => {
     if (command in answers) return answers[command];
@@ -52,6 +58,7 @@ beforeEach(() => {
     // Tauri rejects with the plain string of the command.
     if (failure) return Promise.reject(failure);
     if (command === 'split_scenario') return { count: 3, warnings: ['a: ignored'] };
+    if (command === 'lint_terminals') return findings;
     if (command === 'merge_scenario') return { size: 1234, warnings: [] };
     return undefined;
   });
@@ -154,5 +161,29 @@ describe('MergePanel', () => {
     answers['plugin:dialog|open'] = '/maps/B';
     await press(panel, 'Choose folder');
     expect(paths(panel)).toEqual(['/maps/B', '']);
+  });
+});
+
+describe('LintPanel', () => {
+  it('groups the findings by file', async () => {
+    const panel = mountContent().getComponent(LintPanel);
+    answers['plugin:dialog|open'] = '/maps/Map';
+    await press(panel, 'Choose folder');
+    await press(panel, 'Check');
+    expect(notice(panel).title).toBe('No problems found');
+    expect(notice(panel).kind).toBe('success');
+
+    const finding = { column: 1, severity: 'warning', message: 'm' } as const;
+    findings = [
+      { ...finding, path: 'a', line: 3 },
+      { ...finding, path: 'a', line: 7, severity: 'error' },
+      { ...finding, path: 'b', line: 2 }
+    ];
+    await press(panel, 'Check');
+    expect(calls.at(-1)).toEqual(['lint_terminals', { folder: '/maps/Map', locale: 'en' }]);
+    expect(notice(panel).title).toBe('Found 3 problems');
+    expect(notice(panel).kind).toBe('warning');
+    expect(panel.findAll('section').map(section => section.findAll('tr').length)).toEqual([2, 1]);
+    expect(panel.findAll('tr')[1]!.text()).toContain('7:1');
   });
 });

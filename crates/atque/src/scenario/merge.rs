@@ -43,19 +43,8 @@ const DEFAULT_NAME: &str = "Scenario";
 ///
 /// [`Error::File`] with the path of the file that cannot be merged.
 pub fn merge(files: &Files, options: MergeOptions) -> Result<Merged> {
-    let settings = files.get(SETTINGS_FILE).map_or_else(
-        || Ok(Settings::default()),
-        |data| {
-            at(
-                SETTINGS_FILE,
-                read_text(data).and_then(|text| Settings::parse(&text)),
-            )
-        },
-    )?;
-    let encoding = options
-        .encoding
-        .or(settings.encoding)
-        .unwrap_or(TextEncoding::ShiftJis);
+    let settings = Settings::of(files)?;
+    let encoding = options.encoding.unwrap_or(settings.encoding());
     let mut warnings = Warnings::default();
     let folder = Folder::sort(files, &mut warnings)?;
 

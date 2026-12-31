@@ -10,6 +10,7 @@
 mod bytes;
 pub mod encoding;
 mod error;
+pub mod lint;
 pub mod macbinary;
 pub mod media;
 mod message;

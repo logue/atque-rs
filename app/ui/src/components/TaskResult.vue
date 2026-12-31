@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n';
 
-/** Shows how a split or merge ended. */
-defineProps<{
+/** Shows how a task ended. */
+const { kind = 'success' } = defineProps<{
   /** Message of a failure, or an empty string. */
   error: string;
   /** Title of a success, or an empty string. */
   success: string;
-  /** Path that was written. */
+  /** Look of the title; a check that found something is no clear success. */
+  kind?: 'success' | 'warning';
+  /** Path that was written or checked. */
   path: string;
   /** Messages about data that needs attention. */
   warnings: string[];
@@ -30,7 +32,7 @@ const { t } = useI18n();
       <cds-inline-notification
         open
         hide-close-button
-        kind="success"
+        :kind="kind"
         :title="success"
         :subtitle="path"
       />

@@ -126,3 +126,30 @@ fn missing_input_is_an_error() {
     assert!(!dir.join("out").exists());
     fails(&atque(&dir, &["merge", "none", "new.sceA"]), "none");
 }
+
+#[test]
+fn terminals_are_checked() {
+    let dir = folder("cli-lint");
+    fs::write(dir.join("in.sceA"), scenario()).unwrap();
+    succeeds(&atque(&dir, &["split", "in.sceA", "out"]));
+    let output = atque(&dir, &["lint", "out"]);
+    succeeds(&output);
+    assert_eq!(output.stdout, b"0 errors, 0 warnings\n");
+
+    let path = dir.join("out/00 Level/Level.term.txt");
+    let text = fs::read_to_string(&path).unwrap();
+    fs::write(&path, text.replace("接続中", "#INFOMATION")).unwrap();
+    for argument in ["out", "out/00 Level/Level.term.txt"] {
+        let output = atque(&dir, &["lint", argument]);
+        succeeds(&output);
+        let text = String::from_utf8(output.stdout).unwrap().replace('\\', "/");
+        assert!(
+            text.starts_with("out/00 Level/Level.term.txt:4:1: warning: #INFOMATION"),
+            "{text}"
+        );
+    }
+
+    fs::write(&path, text.replace("接続中", "😀")).unwrap();
+    fails(&atque(&dir, &["lint", "out"]), "1 errors, 0 warnings");
+    fails(&atque(&dir, &["lint", "none"]), "none");
+}

@@ -11,7 +11,13 @@ use encoding_rs::{Encoder, EncoderResult, MACINTOSH, SHIFT_JIS};
 use crate::{Error, Result};
 
 /// An encoding of the text inside a scenario.
+///
+/// Everything that depends on the encoding is a method in this file, with a
+/// `match` that has to be extended for a new one, such as Big5. An encoding fits
+/// if ASCII stays the same and no other character has a byte below 0x40, because
+/// the codes in terminals are found without decoding the text.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum TextEncoding {
     /// Shift_JIS as used by Windows, with the NEC and IBM characters.
     ShiftJis,
@@ -123,9 +129,10 @@ impl TextEncoding {
         let mut rest = text;
         while let Some((character, after)) = encode_until_unmappable(&mut encoder, rest, &mut bytes)
         {
-            let replacement = (self == Self::ShiftJis)
-                .then(|| same_character(character))
-                .flatten();
+            let replacement = match self {
+                Self::ShiftJis => same_character(character),
+                Self::MacRoman | Self::Utf8 => None,
+            };
             let Some(replacement) = replacement else {
                 let before = &text[..text.len() - after.len() - character.len_utf8()];
                 return Err(self.unencodable(character, before));
@@ -139,6 +146,45 @@ impl TextEncoding {
             rest = after;
         }
         Ok(bytes)
+    }
+
+    /// Returns the length in bytes of the character that starts with a byte.
+    pub(crate) fn character_length(self, first: u8) -> usize {
+        match (self, first) {
+            (Self::MacRoman, _) => 1,
+            (Self::ShiftJis, 0x81..=0x9F | 0xE0..=0xFC) => 2,
+            (Self::ShiftJis, _) => 1,
+            (Self::Utf8, 0xC0..=0xDF) => 2,
+            (Self::Utf8, 0xE0..=0xEF) => 3,
+            (Self::Utf8, 0xF0..=0xFF) => 4,
+            (Self::Utf8, _) => 1,
+        }
+    }
+
+    /// Returns the widths in pixels of a character of one byte and of a longer
+    /// one, in the terminal font of the game at 12 points.
+    ///
+    /// Aleph One JP uses Source Han Mono, where a half-width character is two
+    /// thirds as wide as a full-width one, and the English version Courier Prime.
+    pub(crate) fn character_widths(self) -> (u32, u32) {
+        match self {
+            Self::MacRoman => (7, 7),
+            Self::ShiftJis | Self::Utf8 => (8, 12),
+        }
+    }
+
+    /// Returns the Mac OS Roman character that a character has been, if English
+    /// text was read in this encoding.
+    ///
+    /// This only works for bytes that are a character of their own.
+    pub(crate) fn western_character(self, character: char) -> Option<char> {
+        match self {
+            Self::ShiftJis if ('\u{FF61}'..='\u{FF9F}').contains(&character) => {
+                let byte = self.encode(character.encode_utf8(&mut [0; 4])).ok()?;
+                Self::MacRoman.decode(&byte).ok()?.chars().next()
+            }
+            Self::ShiftJis | Self::MacRoman | Self::Utf8 => None,
+        }
     }
 
     fn undecodable(self, offset: usize) -> Error {
@@ -214,6 +260,23 @@ fn same_character(character: char) -> Option<char> {
 mod tests {
     use super::*;
     use TextEncoding::{MacRoman, ShiftJis, Utf8};
+
+    #[test]
+    fn codes_in_terminals_can_be_found_without_decoding() {
+        for encoding in [ShiftJis, MacRoman, Utf8] {
+            for character in '\0'..='\u{FFFF}' {
+                let Ok(bytes) = encoding.encode(character.encode_utf8(&mut [0; 4])) else {
+                    continue;
+                };
+                if character.is_ascii() {
+                    assert_eq!(bytes, [character as u8]);
+                } else {
+                    assert!(bytes.iter().all(|&byte| byte >= 0x40), "{character}");
+                    assert_eq!(encoding.character_length(bytes[0]), bytes.len());
+                }
+            }
+        }
+    }
 
     #[test]
     fn garbled_text_of_rubicon_x_survives() {

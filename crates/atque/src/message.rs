@@ -57,14 +57,9 @@ impl Error {
                 let number = offset + 1;
                 format!("{number}バイト目が{encoding}の文字ではありません。")
             }
-            Self::Unencodable {
-                encoding,
-                character,
-                line,
-                column,
-            } => {
-                let character = character.escape_debug();
-                format!("{line}行目の{column}文字目：「{character}」は{encoding}にない文字です。")
+            Self::Unencodable { line, column, .. } => {
+                let text = self.message_without_place(language);
+                format!("{line}行目の{column}文字目：{text}")
             }
             Self::StringTooLong {
                 line,
@@ -79,13 +74,39 @@ impl Error {
                      「\\」という文字は「\\\\」と書いてください。"
                 )
             }
-            Self::TerminalSyntax { line, reason } => {
-                format!("{line}行目：{}", japanese(reason))
+            Self::TerminalSyntax { line, .. } => {
+                format!("{line}行目：{}", self.message_without_place(language))
             }
             Self::Unsupported(what) => {
                 format!("{}にはまだ対応していません。", japanese(what))
             }
             Self::File { path, source } => format!("{path}：{}", source.message(language)),
+        }
+    }
+
+    /// Returns the [`message`](Self::message) of a mistake in a terminal without
+    /// its line and column.
+    pub(crate) fn message_without_place(&self, language: Language) -> String {
+        match (self, language) {
+            (Self::TerminalSyntax { reason, .. }, Language::English) => (*reason).to_owned(),
+            (Self::TerminalSyntax { reason, .. }, Language::Japanese) => {
+                japanese(reason).to_owned()
+            }
+            (
+                Self::Unencodable {
+                    encoding,
+                    character,
+                    ..
+                },
+                _,
+            ) => match language {
+                Language::English => format!("{character:?} does not exist in {encoding}"),
+                Language::Japanese => {
+                    let character = character.escape_debug();
+                    format!("「{character}」は{encoding}にない文字です。")
+                }
+            },
+            _ => self.message(language),
         }
     }
 }
@@ -349,7 +370,7 @@ mod tests {
                 }
                 continue;
             }
-            if ["tests.rs", "error.rs", "message.rs"].contains(&name) {
+            if ["tests.rs", "error.rs", "lint.rs", "message.rs"].contains(&name) {
                 continue;
             }
             let source = fs::read_to_string(&path).unwrap();

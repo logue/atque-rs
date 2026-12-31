@@ -16,6 +16,20 @@ export interface SplitReport {
   warnings: string[];
 }
 
+/** A place in a terminal text file that needs attention. */
+export interface Finding {
+  /** Path in the scenario folder. */
+  path: string;
+  /** Line, counted from 1. */
+  line: number;
+  /** Column, counted from 1. */
+  column: number;
+  /** `error` if a merge fails. */
+  severity: 'error' | 'warning';
+  /** What is wrong, in the language of the UI. */
+  message: string;
+}
+
 /** What a merge wrote. */
 export interface MergeReport {
   /** Size of the scenario file in bytes. */
@@ -86,8 +100,20 @@ export function useAppCommands() {
     return await invoke<string>('get_app_version');
   };
 
+  /**
+   * Checks the terminals of a folder. No files are changed.
+   *
+   * @param folder Path of a folder made by a split.
+   * @returns The findings, in the order of the files and lines.
+   * @throws The message of the backend in the language of the UI, as a string.
+   */
+  const lintTerminals = async (folder: string): Promise<Finding[]> => {
+    return await invoke<Finding[]>('lint_terminals', { folder, locale: i18n.global.locale.value });
+  };
+
   return {
     getAppVersion,
+    lintTerminals,
     mergeScenario,
     splitScenario
   };

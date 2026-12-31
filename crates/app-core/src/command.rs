@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 
 use atque::Language;
 use atque::encoding::TextEncoding;
+use atque::lint::{self, Severity};
 use atque::scenario::{self, MergeOptions, PictureMode, Warning};
 use atque_desktop_lib::{LogLevel, send_log_with_handle};
 use serde::{Deserialize, Serialize};
@@ -92,6 +93,21 @@ pub struct MergeReport {
     warnings: Vec<String>,
 }
 
+/// A place in a terminal text file that needs attention.
+#[derive(Debug, Serialize)]
+pub struct Finding {
+    /// Path in the scenario folder
+    path: String,
+    /// Line, counted from 1
+    line: usize,
+    /// Column, counted from 1
+    column: usize,
+    /// `error` if a merge fails, otherwise `warning`
+    severity: &'static str,
+    /// What is wrong
+    message: String,
+}
+
 /// Get the application version
 ///
 /// # Returns
@@ -153,6 +169,24 @@ pub async fn merge_scenario(
         merge(&folder, &scenario, encoding, pictures, locale.into())
     })
     .await
+}
+
+/// Checks the terminals of a folder. No files are changed.
+///
+/// # Arguments
+/// * `folder` - Path of a folder made by a split
+/// * `locale` - Language of errors and findings
+/// * `app` - Tauri application handle
+///
+/// # Errors
+/// The message to show, with the path of the file at fault.
+#[tauri::command]
+pub async fn lint_terminals(
+    folder: PathBuf,
+    locale: Locale,
+    app: AppHandle,
+) -> Result<Vec<Finding>, String> {
+    run(app, "Lint", move || check(&folder, locale.into())).await
 }
 
 /// Runs slow work on a thread where it blocks nothing else, and logs its end.
@@ -218,6 +252,23 @@ fn merge(
         size: merged.data.len(),
         warnings: messages(&merged.warnings, language),
     })
+}
+
+/// Does the work of [`lint_terminals`].
+fn check(folder: &Path, language: Language) -> Result<Vec<Finding>, String> {
+    let files = files::read_folder(folder).map_err(|error| error.message(language))?;
+    let findings = lint::check(&files, None).map_err(|error| error.message(language))?;
+    let findings = findings.into_iter().map(|finding| Finding {
+        severity: match finding.severity() {
+            Severity::Error => "error",
+            Severity::Warning => "warning",
+        },
+        message: finding.message(language),
+        path: finding.path,
+        line: finding.line,
+        column: finding.column,
+    });
+    Ok(findings.collect())
 }
 
 /// Turns warnings into messages for the user.
@@ -313,6 +364,23 @@ mod tests {
         let error = merge(&dir.join("bad"), &new, None, None, Language::Japanese).unwrap_err();
         assert_eq!(error, "atque.toml：不明なキーがあります。");
         fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn findings_have_their_place() {
+        let dir = folder("lint");
+        fs::write(dir.join("a.term.txt"), "#TERMINAL 0\n#PCIT 1\n").unwrap();
+        let findings = check(&dir, Language::Japanese).unwrap();
+        fs::remove_dir_all(dir).unwrap();
+        let places: Vec<_> = findings
+            .iter()
+            .map(|finding| (finding.path.as_str(), finding.line, finding.severity))
+            .collect();
+        assert_eq!(
+            places,
+            [("a.term.txt", 1, "error"), ("a.term.txt", 2, "error")]
+        );
+        assert!(findings[1].message.contains("#INFORMATION"));
     }
 
     #[test]

@@ -26,3 +26,8 @@ Milestones and progress updates. The tasks of each phase are in `PLAN.md` §4.
 
 - [x] split / merge の Tauri コマンドと画面（2026-12-31）
 - [x] 警告とエラーの日本語化（2026-12-31。CLI は英語のまま）
+
+## Phase 3: 日本語エンコーディング & AI 翻訳パイプライン統合
+
+- [x] ターミナルのリンター（2026-12-31）
+- [x] 文字コードごとの違いを `encoding.rs` に集約し、Big5 等を追加できる形に整理（2026-12-31。Big5 自体は未対応）

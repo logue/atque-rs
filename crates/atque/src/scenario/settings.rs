@@ -2,7 +2,7 @@
 //!
 //! The original Atque ignores the file, and a folder without it can be merged.
 
-use super::PictureMode;
+use super::{Files, PictureMode, at, read_text};
 use crate::encoding::TextEncoding;
 use crate::{Error, Result};
 
@@ -11,7 +11,7 @@ pub(super) const SETTINGS_FILE: &str = "atque.toml";
 
 /// Where the resources of a scenario are.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Placement {
+pub(crate) enum Placement {
     /// In the resource fork of a MacBinary file.
     Fork,
     /// In the WAD, as in the Windows 95 version.
@@ -20,7 +20,7 @@ pub(super) enum Placement {
 
 /// Settings of a scenario folder. Missing ones have defaults.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub(super) struct Settings {
+pub(crate) struct Settings {
     pub encoding: Option<TextEncoding>,
     pub resources: Option<Placement>,
     /// How to store new pictures.
@@ -47,6 +47,24 @@ const PICTURE_MODES: [(&str, PictureMode); 2] = [
 ];
 
 impl Settings {
+    /// Reads the settings of a scenario folder. Without the file, all are missing.
+    pub(crate) fn of(files: &Files) -> Result<Self> {
+        files.get(SETTINGS_FILE).map_or_else(
+            || Ok(Self::default()),
+            |data| {
+                at(
+                    SETTINGS_FILE,
+                    read_text(data).and_then(|text| Self::parse(&text)),
+                )
+            },
+        )
+    }
+
+    /// Returns the encoding of the text in the scenario.
+    pub(crate) fn encoding(&self) -> TextEncoding {
+        self.encoding.unwrap_or(TextEncoding::ShiftJis)
+    }
+
     /// Reads the file. This is the part of TOML that [`Self::to_text`] uses:
     /// comments, and keys with a string or a list of numbers.
     pub(super) fn parse(text: &str) -> Result<Self> {

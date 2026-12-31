@@ -1,13 +1,14 @@
-//! The `atque` command: splits and merges scenarios on disk.
+//! The `atque` command: splits, merges and checks scenarios on disk.
 
 mod files;
 
 use std::error::Error;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use atque::encoding::TextEncoding;
-use atque::scenario::{self, MergeOptions, PictureMode, Warning};
+use atque::lint::{self, Severity};
+use atque::scenario::{self, Files, MergeOptions, PictureMode, Warning};
 use clap::{Parser, Subcommand, ValueEnum};
 
 /// Splits and merges Marathon / Aleph One scenarios.
@@ -48,6 +49,17 @@ enum Command {
         /// Replace the scenario file if it exists
         #[arg(short, long)]
         force: bool,
+    },
+    /// Find mistakes in the terminals of a folder, without changing anything
+    ///
+    /// Fails only for mistakes that keep the folder from being merged.
+    Lint {
+        /// Folder made by a split, or one .term.txt file
+        path: PathBuf,
+        /// Encoding for the text in the scenario [default: the one in
+        /// atque.toml, or shift-jis]
+        #[arg(long, value_enum)]
+        target_encoding: Option<TargetEncoding>,
     },
 }
 
@@ -172,6 +184,42 @@ fn run(command: Command) -> Result<String, Box<dyn Error>> {
             let size = merged.data.len();
             Ok(format!("Wrote {} ({size} bytes)", scenario.display()))
         }
+        Command::Lint {
+            path,
+            target_encoding,
+        } => lint(&path, target_encoding.map(Into::into)),
+    }
+}
+
+/// Checks a folder or file and prints the findings, one per line.
+fn lint(path: &Path, encoding: Option<TextEncoding>) -> Result<String, Box<dyn Error>> {
+    let is_folder = path.is_dir();
+    let files = if is_folder {
+        files::read_folder(path)?
+    } else {
+        // The name does not matter for a file that was named explicitly.
+        Files::from([("file.term.txt".to_owned(), files::read(path)?)])
+    };
+    let mut findings = lint::check(&files, encoding)?;
+    for finding in &mut findings {
+        // From the current folder, so that a terminal can open it.
+        let path = if is_folder {
+            path.join(&finding.path)
+        } else {
+            path.to_owned()
+        };
+        finding.path = path.display().to_string();
+        println!("{finding}");
+    }
+    let errors = findings
+        .iter()
+        .filter(|finding| finding.severity() == Severity::Error)
+        .count();
+    let summary = format!("{errors} errors, {} warnings", findings.len() - errors);
+    if errors > 0 {
+        Err(summary.into())
+    } else {
+        Ok(summary)
     }
 }
 

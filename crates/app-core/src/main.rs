@@ -19,6 +19,7 @@ fn main() {
         // Register command handlers
         .invoke_handler(tauri::generate_handler![
             command::get_app_version,
+            command::lint_terminals,
             command::merge_scenario,
             command::split_scenario
         ])

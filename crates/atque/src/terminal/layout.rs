@@ -45,6 +45,7 @@ fn count(text: &[u8], width: u32, encoding: TextEncoding) -> usize {
 /// last space or sign where it may break. Like Aleph One JP, it does not go back
 /// past a full-width character, even if that splits a word.
 fn line_length(text: &[u8], width: u32, encoding: TextEncoding) -> usize {
+    let (half, full) = encoding.character_widths();
     let mut position = 0;
     let mut used = 0;
     let mut end = 0;
@@ -53,9 +54,9 @@ fn line_length(text: &[u8], width: u32, encoding: TextEncoding) -> usize {
             None => return position,
             Some(b'\r') => return position + 1,
             Some(&first) => {
-                let (length, advance) = character(first, encoding);
+                let length = encoding.character_length(first);
                 position = text.len().min(position + length);
-                used += advance;
+                used += if length > 1 { full } else { half };
                 if length > 1 {
                     end = 0;
                 } else if b" &*+-\\<=>/^|".contains(&first) {
@@ -69,22 +70,6 @@ fn line_length(text: &[u8], width: u32, encoding: TextEncoding) -> usize {
         Some(b'\r') => position + 1,
         Some(_) if end > 0 => end,
         Some(_) => position,
-    }
-}
-
-/// Returns the length in bytes and the width in pixels of a character.
-///
-/// The widths are those of the terminal fonts at 12 points: Source Han Mono in
-/// Aleph One JP, where a half-width character is two thirds as wide as a
-/// full-width one, and Courier Prime in the English version.
-fn character(first: u8, encoding: TextEncoding) -> (usize, u32) {
-    match (encoding, first) {
-        (TextEncoding::MacRoman, _) => (1, 7),
-        (TextEncoding::ShiftJis, 0x81..=0x9F | 0xE0..=0xFC) => (2, 12),
-        (TextEncoding::Utf8, 0xC0..=0xDF) => (2, 12),
-        (TextEncoding::Utf8, 0xE0..=0xEF) => (3, 12),
-        (TextEncoding::Utf8, 0xF0..=0xFF) => (4, 12),
-        _ => (1, 8),
     }
 }
 

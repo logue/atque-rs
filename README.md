@@ -25,6 +25,7 @@ The layout is based on [fullerene-tauri-starter](https://github.com/logue/fuller
 ```bash
 cargo install --path crates/atque
 atque split "Map.sceA" "Map"           # Make a folder of editable files
+atque lint "Map"                       # Find mistakes in the terminals
 atque merge "Map" "New Map.sceA"       # Make a scenario from the folder
 ```
 

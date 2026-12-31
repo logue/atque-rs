@@ -36,3 +36,27 @@ atque merge "Map" "New Map.sceA"
 - An error names the file that must be corrected, and no scenario is written.
 
 Warnings do not stop a split or merge. For the files in the folder, see [Split Folder Layout](./design/folder-layout.md).
+
+## Check Terminals
+
+```bash
+atque lint "Map"
+```
+
+`atque lint` finds mistakes in the terminals of a split folder. It is independent of a merge and changes no files. You can also give it a single `.term.txt` file.
+
+Errors keep the folder from being merged:
+
+- Mistakes in the structure, such as a missing `#ENDTERMINAL`.
+- Characters that do not exist in the encoding of the scenario.
+
+Warnings are about text that is valid, but probably not meant that way:
+
+- A line that looks like a misspelled group, such as `#INFOMATION`.
+- `$C` without a color from 0 to 7.
+- A terminal without any translated text, if other terminals in the folder are translated.
+- Garbled characters of an English scenario, such as `Itﾕs` for `It’s`. They are only found in Shift_JIS scenarios.
+
+Text that is garbled on purpose can cause warnings, too. If a line should really start with something like `#INFOMATION`, write a code without effect before it, such as `$C0`.
+
+Each line of the output starts with the file, line and column. The command only fails if there are errors.

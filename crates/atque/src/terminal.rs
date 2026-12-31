@@ -5,7 +5,7 @@
 //! original bytes of every terminal whose text has not changed.
 
 mod layout;
-mod text;
+pub(crate) mod text;
 
 use crate::bytes::array;
 use crate::encoding::TextEncoding;
@@ -123,6 +123,25 @@ pub fn update(original: &[u8], text: &str, encoding: TextEncoding) -> Result<Vec
         }
     }
     Ok(chunk)
+}
+
+/// Finds everything that keeps [`from_text`] from working.
+///
+/// # Arguments
+///
+/// * `text` - Content of a `.term.txt` file, after [`text::normalize`].
+/// * `encoding` - Encoding of the text in the chunk.
+///
+/// # Returns
+///
+/// The mistakes with their lines.
+pub(crate) fn mistakes(text: &str, encoding: TextEncoding) -> Vec<(usize, Error)> {
+    let mut scan = text::scan(text, 0, encoding);
+    for (line, terminal) in scan.terminals {
+        scan.mistakes
+            .extend(terminal.to_bytes().err().map(|error| (line, error)));
+    }
+    scan.mistakes
 }
 
 /// Returns the decoded text of each terminal in a `term` chunk, in the encoding

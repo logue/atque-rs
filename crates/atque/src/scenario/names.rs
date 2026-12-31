@@ -55,10 +55,10 @@ pub(super) fn decode_for_file(name: &[u8], encoding: TextEncoding) -> Result<Str
 /// of a wide character.
 pub(super) fn without_cut_character(name: &[u8], encoding: TextEncoding) -> &[u8] {
     match encoding.decode(name) {
-        Err(Error::Undecodable { offset, .. }) if name.len() - offset < 4 => {
+        Err(Error::Undecodable { offset, .. }) if name.len() > offset => {
             let start = &name[..offset];
             // Only the end may be the reason, not a byte in the middle.
-            let cut = encoding != TextEncoding::ShiftJis || name.len() - offset == 1;
+            let cut = encoding.character_length(name[offset]) > name.len() - offset;
             if cut { start } else { name }
         }
         _ => name,
