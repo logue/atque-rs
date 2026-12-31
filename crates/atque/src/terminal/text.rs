@@ -36,6 +36,11 @@ const GROUPS: [(&str, bool); 17] = [
     ("TAG", true),
 ];
 
+/// Returns the name of a group type.
+pub(super) fn name(kind: usize) -> &'static str {
+    GROUPS[kind].0
+}
+
 /// Codes that turn a style bit on and off.
 const FACES: [(i16, char, char); 3] = [(1, 'B', 'b'), (2, 'I', 'i'), (4, 'U', 'u')];
 

@@ -9,6 +9,7 @@
  */
 import '@carbon/web-components/es/components/button/index.js';
 import '@carbon/web-components/es/components/icon/index.js';
+import '@carbon/web-components/es/components/icon-button/index.js';
 import '@carbon/web-components/es/components/link/index.js';
 import '@carbon/web-components/es/components/list/index.js';
 import '@carbon/web-components/es/components/loading/index.js';

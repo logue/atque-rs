@@ -53,6 +53,8 @@ Lines in the text end with CR (`0x0D`).
 | 2      | i16  | Style: 1 bold, 2 italic, 4 underline, or their sum |
 | 4      | i16  | Color, 0 to 7                                      |
 
+The default colors of Aleph One are, from 0: `#00FF00`, `#FFFFFF`, `#FF0000`, `#009C00`, `#00B0C9`, `#FFE700`, `#AF0000` and `#0C00FF`. A scenario can change them with the `<color>` elements 18 to 25 in `<interface>` of its MML. Marathon RubiconX changes 4, 5 and 7.
+
 Each group starts with the plain style and color 0.
 
 Aleph One ignores the other style bits. QuickDraw also has outline (`0x08`) and shadow (`0x10`), but the text format has no codes for them, and they do not occur in the Japanese M1A1 and RubiconX.

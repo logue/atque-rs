@@ -30,6 +30,76 @@ export interface Finding {
   message: string;
 }
 
+/** A scenario opened to edit its terminals. */
+export interface OpenedScenario {
+  /** Encoding of its text. */
+  encoding: Encoding;
+  /** Message about the encoding, or null. */
+  warning: string | null;
+  /** Colors of the text for `$C0` to `$C7`, which the MML of the scenario can change. */
+  colors: string[];
+  /** Its levels, in the order of the file. */
+  levels: {
+    /** Number of the level. */
+    index: number;
+    /** Name in the level selection. */
+    name: string;
+    /** Whether it has terminals. */
+    hasTerminals: boolean;
+  }[];
+}
+
+/** Terminals of a level as text. */
+export interface LevelText {
+  /** Text to edit. */
+  text: string;
+  /** Numbers of the terminals that lose something when they are edited. */
+  incomplete: number[];
+}
+
+/** A group of a terminal, as the game shows it. */
+export interface Group {
+  /** Line of the text where it starts, counted from 1. */
+  line: number;
+  /** Number of the terminal. */
+  terminal: number;
+  /** Name of the type, such as `PICT`. */
+  kind: string;
+  /** Number after the name, or null. */
+  argument: number | null;
+  /** Place of the picture. */
+  placement: 'left' | 'right' | 'center';
+  /** Wrapped lines with parts of the same style. */
+  lines: {
+    text: string;
+    bold: boolean;
+    italic: boolean;
+    underline: boolean;
+    /** Number of the color. */
+    color: number;
+  }[][];
+}
+
+/** What a text shows, and its problems. */
+export interface Preview {
+  /** Problems, in the order of the lines. */
+  findings: Finding[];
+  /** Groups of all terminals, or null if the text has errors. */
+  groups: Group[] | null;
+}
+
+/** A picture of a scenario. */
+export interface Picture {
+  /** Data URL of the image. */
+  url: string;
+  /** Width in pixels. */
+  width: number;
+  /** Height in pixels. */
+  height: number;
+  /** Whether the game draws it beyond its frame, which has half of the width. */
+  cinemascope: boolean;
+}
+
 /** What a merge wrote. */
 export interface MergeReport {
   /** Size of the scenario file in bytes. */
@@ -111,10 +181,89 @@ export function useAppCommands() {
     return await invoke<Finding[]>('lint_terminals', { folder, locale: i18n.global.locale.value });
   };
 
+  /**
+   * Opens a scenario to edit its terminals, instead of the one opened before.
+   *
+   * @param scenario Path of the scenario file.
+   * @param encoding Encoding of its text, or null to detect it.
+   * @returns The levels and the encoding.
+   * @throws The message of the backend in the language of the UI, as a string.
+   */
+  const openTerminals = async (
+    scenario: string,
+    encoding: Encoding | null
+  ): Promise<OpenedScenario> => {
+    return await invoke<OpenedScenario>('open_terminals', {
+      scenario,
+      encoding,
+      locale: i18n.global.locale.value
+    });
+  };
+
+  /**
+   * Fetches the terminals of a level of the opened scenario.
+   *
+   * @param level Number of the level.
+   * @returns The text to edit.
+   * @throws The message of the backend in the language of the UI, as a string.
+   */
+  const readTerminals = async (level: number): Promise<LevelText> => {
+    return await invoke<LevelText>('read_terminals', { level, locale: i18n.global.locale.value });
+  };
+
+  /**
+   * Checks a text and fetches what it shows. Nothing is stored.
+   *
+   * @param text Terminals of a level.
+   * @returns The groups and problems.
+   * @throws The message of the backend, as a string.
+   */
+  const previewTerminals = async (text: string): Promise<Preview> => {
+    return await invoke<Preview>('preview_terminals', { text, locale: i18n.global.locale.value });
+  };
+
+  /**
+   * Fetches a picture of the opened scenario.
+   *
+   * @param id Number of the picture.
+   * @returns The picture, or null if the scenario does not have it.
+   * @throws The message of the backend in the language of the UI, as a string.
+   */
+  const terminalPicture = async (id: number): Promise<Picture | null> => {
+    return await invoke<Picture | null>('terminal_picture', {
+      id,
+      locale: i18n.global.locale.value
+    });
+  };
+
+  /**
+   * Writes the opened scenario with new terminals. An existing file is replaced.
+   *
+   * @param scenario Path of the scenario file to write.
+   * @param edits Text of every level that was edited since the scenario was opened.
+   * @returns Size of the file in bytes.
+   * @throws The message of the backend in the language of the UI, as a string.
+   */
+  const saveTerminals = async (
+    scenario: string,
+    edits: { level: number; text: string }[]
+  ): Promise<number> => {
+    return await invoke<number>('save_terminals', {
+      scenario,
+      edits,
+      locale: i18n.global.locale.value
+    });
+  };
+
   return {
     getAppVersion,
     lintTerminals,
     mergeScenario,
-    splitScenario
+    openTerminals,
+    previewTerminals,
+    readTerminals,
+    saveTerminals,
+    splitScenario,
+    terminalPicture
   };
 }

@@ -35,7 +35,7 @@ const chooseScenario = async () => {
   if (typeof path !== 'string') return;
   reset();
   scenario.value = path;
-  const stem = path.replace(/(?<=[^\\/])\.[^.\\/]+$/, '');
+  const stem = path.replace(/([^\\/])\.[^.\\/]+$/, '$1');
   // A file without an extension already has the name.
   folder.value = stem === path ? `${path} Files` : stem;
 };

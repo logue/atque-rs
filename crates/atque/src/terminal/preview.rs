@@ -65,6 +65,11 @@ impl GroupKind {
         Self::Static,
         Self::Tag,
     ];
+
+    /// Returns the name in the `.term.txt` format, such as `PICT`.
+    pub fn name(self) -> &'static str {
+        text::name(self as usize)
+    }
 }
 
 /// Place of the picture or map of a [`GroupLayout`].
@@ -157,6 +162,45 @@ pub fn layout(chunk: &[u8], encoding: TextEncoding) -> Result<Vec<TerminalLayout
             })
         })
         .collect()
+}
+
+/// Returns where the groups of a text start, so that an editor can tell which
+/// one the cursor is in.
+///
+/// # Arguments
+///
+/// * `text` - Content of a `.term.txt` file.
+///
+/// # Returns
+///
+/// The lines, counted from 1, of the groups of each terminal. The first group
+/// starts in the line of its terminal. If the text has no mistakes, they match
+/// the groups of [`layout`].
+///
+/// # Examples
+///
+/// ```
+/// let text = ";\n#TERMINAL 0\n#LOGON 1\nHello\n#INFORMATION\n#ENDTERMINAL 0\n";
+/// assert_eq!(atque::terminal::group_lines(text), [[2, 5]]);
+/// ```
+pub fn group_lines(text: &str) -> Vec<Vec<usize>> {
+    let mut terminals: Vec<Vec<usize>> = Vec::new();
+    let mut start = 0;
+    for (line, number) in text::normalize(text).lines().zip(1..) {
+        match text::directive(line) {
+            Some(text::Directive::Terminal(_)) => {
+                terminals.push(Vec::new());
+                start = number;
+            }
+            Some(text::Directive::Group(..)) => {
+                if let Some(groups) = terminals.last_mut() {
+                    groups.push(if groups.is_empty() { start } else { number });
+                }
+            }
+            _ => {}
+        }
+    }
+    terminals
 }
 
 fn group_layout(terminal: &Terminal, group: &Group, encoding: TextEncoding) -> Result<GroupLayout> {
@@ -273,6 +317,8 @@ mod tests {
             ]
         );
         assert_eq!(lines(&groups[0]), ["接続中"]);
+        assert_eq!(groups[2].kind.name(), "PICT");
+        assert_eq!(groups[5].kind.name(), "INTERLEVEL TELEPORT");
     }
 
     #[test]

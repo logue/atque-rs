@@ -474,6 +474,10 @@ fn real_terminals_can_be_shown() {
             let name = format!("{}, level {}", path.display(), info.index);
             let text = scenario.terminals(info.index).unwrap().text;
             let terminals = scenario.terminal_layout(info.index).unwrap();
+            let counts: Vec<_> = terminals.iter().map(|one| one.groups.len()).collect();
+            let starts = terminal::group_lines(&text);
+            let starts: Vec<_> = starts.iter().map(Vec::len).collect();
+            assert_eq!(starts, counts, "{name}");
             // The lines have all characters of the text, apart from the codes.
             let mut shown = String::new();
             for (terminal, number) in terminals.iter().zip(0..) {

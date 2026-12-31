@@ -281,7 +281,11 @@ Aleph One JP がゲーム内で使うフォントに合わせ、ターミナル�
 
 - [x] `crates/app-core` に split / merge の Tauri コマンドを追加し、`crates/atque` のコア API を直接呼び出す。
 - [x] `app/ui` のサンプル画面（`MainContent.vue` と `echo_message` / `process_data` コマンド）を、split / merge の画面に置き換える。
-- [ ] `<marathon-terminal-viewer>` を組み込み、分割結果のプレビューを表示する。
+- [x] ターミナルの編集画面（`EditPanel.vue`、`TerminalPreview.vue`）を追加する。開いたシナリオはバックエンドが保持し、画面はレベルごとのテキストだけを持つ。
+  - 入力欄（`TerminalEditor.vue`）は `vue-codemirror6`、配色は `@c60/codemirror-theme` を使う。構文の色分け（`terminalLanguage.ts`）は表示だけに使い、間違いの判定は `crates/atque` の検査に任せる。
+  - プレビューは SVG で描く。1 文字ずつ位置を指定するため、フォントが違ってもゲームと同じ文字幅で並ぶ。
+  - 文字色は `Scripts` フォルダーの MML から読む（`terminal::text_colors`）。シナリオファイル内の MML とプラグインには未対応。
+- [ ] `<marathon-terminal-viewer>` ができたら、`TerminalPreview.vue` を置き換える。
 
 ## 5. 📚 Finalization Checklist
 

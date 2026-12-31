@@ -4,11 +4,15 @@
 //! few values that the games ignore or recalculate, so [`update`] keeps the
 //! original bytes of every terminal whose text has not changed.
 
+mod colors;
 mod layout;
 mod preview;
 pub(crate) mod text;
 
-pub use preview::{GroupKind, GroupLayout, Placement, TerminalLayout, TextRun, layout};
+pub use colors::{Rgb, text_colors};
+pub use preview::{
+    GroupKind, GroupLayout, Placement, TerminalLayout, TextRun, group_lines, layout,
+};
 
 use crate::bytes::array;
 use crate::encoding::TextEncoding;
@@ -403,6 +407,18 @@ mod tests {
         let copy = to_text(&chunk, ShiftJis).unwrap();
         assert_eq!(copy.text, text);
         assert!(copy.incomplete.is_empty());
+    }
+
+    #[test]
+    fn codes_combine_in_any_order() {
+        let text = file("#INFORMATION\n$C1$Bbold$C2Red$b\n");
+        let chunk = from_text(&text, ShiftJis).unwrap();
+        let layout = layout(&chunk, ShiftJis).unwrap();
+        let runs: Vec<_> = layout[0].groups[0].lines[0]
+            .iter()
+            .map(|run| (run.text.as_str(), run.bold, run.color))
+            .collect();
+        assert_eq!(runs, [("bold", true, 1), ("Red", true, 2)]);
     }
 
     #[test]
