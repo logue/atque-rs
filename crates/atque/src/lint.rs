@@ -21,7 +21,7 @@ const MIN_WORDS: usize = 8;
 /// A place in a terminal text file that needs attention.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Finding {
-    /// Path in the scenario folder.
+    /// Path in the scenario folder, or empty after [`check_text`].
     pub path: String,
     /// Line, counted from 1.
     pub line: usize,
@@ -129,7 +129,10 @@ impl fmt::Display for Finding {
         };
         let message = self.message(Language::English);
         let (path, line, column) = (&self.path, self.line, self.column);
-        write!(f, "{path}:{line}:{column}: {severity}: {message}")
+        if !path.is_empty() {
+            write!(f, "{path}:")?;
+        }
+        write!(f, "{line}:{column}: {severity}: {message}")
     }
 }
 
@@ -176,20 +179,58 @@ pub fn check(files: &Files, encoding: Option<TextEncoding>) -> Result<Vec<Findin
     let settings = settings::Settings::of(files)?;
     let (encoding, _) = folder_encoding(files, &settings, encoding);
 
+    let texts = files
+        .iter()
+        .filter(|(path, _)| path.ends_with(EXTENSION))
+        .map(|(path, data)| (path.as_str(), read_text(data)));
+    Ok(check_all(texts, encoding))
+}
+
+/// Checks the terminals of one level, as a text editor needs it.
+///
+/// # Arguments
+///
+/// * `text` - Content of a `.term.txt` file, or the text of
+///   [`ScenarioFile::terminals`](crate::scenario::ScenarioFile::terminals).
+/// * `encoding` - Encoding for the text in the scenario.
+///
+/// # Returns
+///
+/// The findings in the order of the lines, with an empty path. A terminal is
+/// reported as not translated only if another one in the text is translated.
+///
+/// # Examples
+///
+/// ```
+/// use atque::{encoding::TextEncoding, lint};
+///
+/// let text = "#TERMINAL 0\n#INFORMATION\n😀\n#ENDTERMINAL 0\n";
+/// let findings = lint::check_text(text, TextEncoding::ShiftJis);
+/// assert_eq!((findings[0].line, findings[0].column), (3, 1));
+/// ```
+pub fn check_text(text: &str, encoding: TextEncoding) -> Vec<Finding> {
+    check_all([("", Ok(text.to_owned()))], encoding)
+}
+
+/// Checks the content of several files, given with their paths.
+fn check_all<'a>(
+    texts: impl IntoIterator<Item = (&'a str, Result<String>)>,
+    encoding: TextEncoding,
+) -> Vec<Finding> {
     let mut findings = Vec::new();
     let mut untranslated = Vec::new();
     let mut has_translation = false;
-    for (path, data) in files.iter().filter(|(path, _)| path.ends_with(EXTENSION)) {
+    for (path, content) in texts {
         let start = findings.len();
         let mut add = |line, column, kind| {
             findings.push(Finding {
-                path: path.clone(),
+                path: path.to_owned(),
                 line,
                 column,
                 kind,
             });
         };
-        let content = match read_text(data) {
+        let content = match content {
             Ok(content) => text::normalize(&content),
             Err(error) => {
                 add(1, 1, FindingKind::Mistake(error));
@@ -227,7 +268,7 @@ pub fn check(files: &Files, encoding: Option<TextEncoding>) -> Result<Vec<Findin
                 has_translation = true;
             } else if words(&content) >= MIN_WORDS {
                 untranslated.push(Finding {
-                    path: path.clone(),
+                    path: path.to_owned(),
                     line,
                     column: 1,
                     kind: FindingKind::Untranslated { terminal },
@@ -241,7 +282,7 @@ pub fn check(files: &Files, encoding: Option<TextEncoding>) -> Result<Vec<Findin
         findings.append(&mut untranslated);
         findings.sort_by(|a, b| (&a.path, a.line, a.column).cmp(&(&b.path, b.line, b.column)));
     }
-    Ok(findings)
+    findings
 }
 
 /// Returns whether a character shows that a text is not in a Western language.
@@ -412,6 +453,19 @@ mod tests {
             .into_iter()
             .map(|finding| (finding.line, finding.column, finding.kind))
             .collect()
+    }
+
+    #[test]
+    fn a_single_text_gives_the_same_findings() {
+        let text = "#TERMINAL 0\r\n#INFOMATION\r\nティコ5$Cの\r\n";
+        let files = Files::from([("00 a/a.term.txt".to_owned(), text.into())]);
+        let mut expected = check(&files, None).unwrap();
+        assert!(expected.len() >= 3);
+        for finding in &mut expected {
+            finding.path.clear();
+        }
+        assert_eq!(check_text(text, TextEncoding::ShiftJis), expected);
+        assert!(expected[0].to_string().starts_with(char::is_numeric));
     }
 
     #[test]

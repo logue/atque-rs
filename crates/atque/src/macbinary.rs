@@ -123,6 +123,47 @@ impl MacBinary {
     }
 }
 
+/// Replaces the forks of a MacBinary II file.
+///
+/// Unlike [`MacBinary::to_bytes`], this keeps every other byte, such as header
+/// fields without a meaning here and the comment after the resource fork.
+///
+/// # Arguments
+///
+/// * `file` - A file that [`MacBinary::parse`] can read.
+/// * `data` - The new data fork.
+/// * `resources` - The new resource fork, which must be as long as the old one.
+///
+/// # Errors
+///
+/// [`Error::TooLarge`] if the fork does not fit in the format, and
+/// [`Error::OutOfBounds`] if the file is cut off.
+pub(crate) fn replace_forks(file: &[u8], data: &[u8], resources: &[u8]) -> Result<Vec<u8>> {
+    let u16_at = |offset| array(file, offset, "MacBinary header").map(u16::from_be_bytes);
+    let old_len = to_usize(
+        u32::from_be_bytes(array(file, 83, "MacBinary header")?),
+        "data fork",
+    )?;
+    let new_len = i32::try_from(data.len()).map_err(|_| Error::TooLarge("data fork"))?;
+    let start = BLOCK + usize::from(u16_at(120)?).next_multiple_of(BLOCK);
+    // The last fork of a file may lack its padding.
+    let end = start + old_len.next_multiple_of(BLOCK);
+    let after = file.get(end..).unwrap_or_default();
+    let after_resources = after
+        .get(resources.len()..)
+        .ok_or(Error::OutOfBounds("resource fork"))?;
+
+    let mut out = slice(file, 0, start, "MacBinary header")?.to_vec();
+    out[83..87].copy_from_slice(&new_len.to_be_bytes());
+    let crc = crc16(&out[..124]);
+    out[124..126].copy_from_slice(&crc.to_be_bytes());
+    out.extend_from_slice(data);
+    out.resize(out.len().next_multiple_of(BLOCK), 0);
+    out.extend_from_slice(resources);
+    out.extend_from_slice(after_resources);
+    Ok(out)
+}
+
 /// Converts a size from the header, which may exceed `usize` on small targets.
 fn to_usize(value: u32, what: &'static str) -> Result<usize> {
     // Sizes are signed in practice; this also keeps the padding from overflowing.
@@ -182,6 +223,28 @@ mod tests {
         bytes[124..126].copy_from_slice(&crc.to_be_bytes());
         bytes.splice(128..128, [9; 128]);
         assert_eq!(MacBinary::parse(&bytes), Ok(Some(sample())));
+    }
+
+    #[test]
+    fn replacing_the_forks_keeps_everything_else() {
+        let mut bytes = sample().to_bytes().unwrap();
+        bytes[100] = 3; // length of the comment
+        bytes[121] = 1;
+        let crc = crc16(&bytes[..124]);
+        bytes[124..126].copy_from_slice(&crc.to_be_bytes());
+        bytes.splice(128..128, [9; 128]);
+        bytes.extend(b"abc");
+
+        let new = replace_forks(&bytes, &[7; 300], &[4; 5]).unwrap();
+        let expected = MacBinary {
+            data_fork: vec![7; 300],
+            resource_fork: vec![4; 5],
+            ..sample()
+        };
+        assert_eq!(MacBinary::parse(&new), Ok(Some(expected)));
+        assert_eq!(new[128..256], [9; 128]);
+        assert!(new.ends_with(b"abc"));
+        assert_eq!(replace_forks(&new, &[1; 130], &[2; 5]), Ok(bytes));
     }
 
     #[test]

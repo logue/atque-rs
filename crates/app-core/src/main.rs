@@ -16,12 +16,18 @@ fn main() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_os::init())
         .plugin(tauri_plugin_log::Builder::new().build())
+        .manage(command::Editor::default())
         // Register command handlers
         .invoke_handler(tauri::generate_handler![
             command::get_app_version,
             command::lint_terminals,
             command::merge_scenario,
-            command::split_scenario
+            command::open_terminals,
+            command::preview_terminals,
+            command::read_terminals,
+            command::save_terminals,
+            command::split_scenario,
+            command::terminal_picture
         ])
         .setup(|app| {
             // Initialize logging system with app handle

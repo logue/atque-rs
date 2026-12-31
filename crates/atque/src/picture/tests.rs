@@ -331,3 +331,39 @@ fn jpeg_files_are_stored_unchanged() {
     assert!(from_file(&file, true, None, Legacy).is_err());
     assert!(from_file(&file[..12], false, None, Legacy).is_err());
 }
+
+#[test]
+fn wide_pictures_fill_the_terminal() {
+    for direct in [false, true] {
+        let mut wide = picture(614, 2, direct);
+        let original = pict::write(&wide).unwrap();
+        let mut resource = original.clone();
+        assert!(fill_terminal(&mut resource));
+        assert_eq!(resource[8..10], [1, 51]);
+        assert_eq!(
+            (&resource[..8], &resource[10..]),
+            (&original[..8], &original[10..])
+        );
+        wide.cinemascope = true;
+        assert_eq!(pict::read(&resource).unwrap().0, wide);
+        assert!(!fill_terminal(&mut resource), "it already does");
+
+        wide.cinemascope = false;
+        let file = png::write(&wide, None).unwrap();
+        let mut embedded = pict::write_embedded(&file, 614, 2).unwrap();
+        assert!(fill_terminal(&mut embedded));
+        wide.cinemascope = true;
+        assert_eq!(pict::read(&embedded).unwrap(), (wide, None));
+    }
+    for mut other in [
+        pict::write(&picture(613, 2, false)).unwrap(),
+        pict::write(&picture(640, 2, false)).unwrap(),
+        // The right side is at 614, but nothing follows.
+        vec![0, 0, 0, 0, 0, 0, 0, 2, 2, 102],
+        vec![0; 9],
+    ] {
+        let original = other.clone();
+        assert!(!fill_terminal(&mut other));
+        assert_eq!(other, original);
+    }
+}

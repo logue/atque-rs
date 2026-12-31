@@ -59,13 +59,23 @@ pub fn merge(files: &Files, options: MergeOptions) -> Result<Merged> {
     if let Some(data) = files.get(LEVEL_NAMES_FILE) {
         at(LEVEL_NAMES_FILE, rename_levels(&mut levels, data, encoding))?;
     }
-    let resources = read_resources(
+    let mut resources = read_resources(
         &folder.resources,
         &settings,
         options,
         encoding,
         &mut warnings,
     )?;
+    let terminals = levels
+        .values()
+        .filter_map(|level| level.chunk(Tag::TERMINAL));
+    let beside_text = super::pictures_beside_text(terminals);
+    super::fill_terminals(levels.values_mut(), &beside_text);
+    for resource in &mut resources {
+        if matches!(resource.kind, Kind::Fixed(PICTURE)) && beside_text.contains(&resource.id) {
+            picture::fill_terminal(&mut resource.data);
+        }
+    }
 
     let name = settings.name.as_deref().unwrap_or(DEFAULT_NAME);
     let name = at(SETTINGS_FILE, encoding.encode(name))?;

@@ -3,14 +3,18 @@
 //! This module contains all Tauri commands that can be invoked from the frontend.
 
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use atque::Language;
 use atque::encoding::TextEncoding;
 use atque::lint::{self, Severity};
-use atque::scenario::{self, MergeOptions, PictureMode, Warning};
+use atque::scenario::{self, ImageFormat, MergeOptions, PictureMode, ScenarioFile, Warning};
+use atque::terminal::{self, GroupLayout, Placement};
 use atque_desktop_lib::{LogLevel, send_log_with_handle};
+use base64::Engine;
+use base64::prelude::BASE64_STANDARD;
 use serde::{Deserialize, Serialize};
-use tauri::AppHandle;
+use tauri::{AppHandle, Manager};
 
 use crate::files::{self, FileError};
 
@@ -25,6 +29,17 @@ pub enum Encoding {
     /// Scenarios with UTF-8 text
     #[serde(rename = "utf-8")]
     Utf8,
+}
+
+impl Encoding {
+    /// Returns the name that the frontend uses.
+    fn name(encoding: TextEncoding) -> &'static str {
+        match encoding {
+            TextEncoding::MacRoman => "mac-roman",
+            TextEncoding::Utf8 => "utf-8",
+            _ => "shift-jis",
+        }
+    }
 }
 
 impl From<Encoding> for TextEncoding {
@@ -108,6 +123,114 @@ pub struct Finding {
     message: String,
 }
 
+/// The scenario whose terminals are being edited.
+#[derive(Default)]
+pub struct Editor(Mutex<Option<ScenarioFile>>);
+
+impl Editor {
+    /// Gives access to the scenario, which is only changed in whole steps.
+    fn lock(&self) -> MutexGuard<'_, Option<ScenarioFile>> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+/// A scenario opened for editing.
+#[derive(Debug, Serialize)]
+pub struct OpenedScenario {
+    /// Encoding of its text
+    encoding: &'static str,
+    /// Message about the encoding, if it needs attention
+    warning: Option<String>,
+    /// Colors of the text for `$C0` to `$C7`, as in CSS
+    colors: Vec<String>,
+    /// Its levels
+    levels: Vec<LevelEntry>,
+}
+
+/// A level of an [`OpenedScenario`].
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LevelEntry {
+    /// Number of the level
+    index: i16,
+    /// Name in the level selection
+    name: String,
+    /// Whether it has terminals
+    has_terminals: bool,
+}
+
+/// Terminals of a level as text.
+#[derive(Debug, Serialize)]
+pub struct LevelText {
+    /// Text to edit
+    text: String,
+    /// Numbers of the terminals that lose something when they are edited
+    incomplete: Vec<usize>,
+}
+
+/// New terminals of a level.
+#[derive(Debug, Deserialize)]
+pub struct LevelEdit {
+    /// Number of the level
+    level: i16,
+    /// Edited text
+    text: String,
+}
+
+/// What the text of a level shows, and its mistakes.
+#[derive(Debug, Serialize)]
+pub struct Preview {
+    /// Problems in the text
+    findings: Vec<Finding>,
+    /// Groups of all terminals, or `None` if the text has mistakes
+    groups: Option<Vec<Group>>,
+}
+
+/// A group of a terminal.
+#[derive(Debug, Serialize)]
+pub struct Group {
+    /// Line where it starts, counted from 1
+    line: usize,
+    /// Number of the terminal
+    terminal: usize,
+    /// Name of the type, such as `PICT`
+    kind: &'static str,
+    /// Number after the name
+    argument: Option<i16>,
+    /// Place of the picture: `left`, `right` or `center`
+    placement: &'static str,
+    /// Wrapped lines with parts of the same style
+    lines: Vec<Vec<Run>>,
+}
+
+/// Characters with the same style.
+#[derive(Debug, Serialize)]
+pub struct Run {
+    /// The characters
+    text: String,
+    /// Bold
+    bold: bool,
+    /// Italic
+    italic: bool,
+    /// Underlined
+    underline: bool,
+    /// Number of the color
+    color: i16,
+}
+
+/// A picture to show.
+#[derive(Debug, Serialize)]
+pub struct Picture {
+    /// Data URL of the image
+    url: String,
+    /// Width in pixels
+    width: usize,
+    /// Height in pixels
+    height: usize,
+    /// Whether it is drawn beyond its frame
+    cinemascope: bool,
+}
+
 /// Get the application version
 ///
 /// # Returns
@@ -189,6 +312,167 @@ pub async fn lint_terminals(
     run(app, "Lint", move || check(&folder, locale.into())).await
 }
 
+/// Opens a scenario to edit its terminals. It replaces the one opened before.
+///
+/// # Arguments
+/// * `scenario` - Path of the scenario file
+/// * `encoding` - Encoding of its text, or `None` to detect it
+/// * `locale` - Language of errors and warnings
+/// * `app` - Tauri application handle
+///
+/// # Errors
+/// The message to show. The scenario opened before stays open then.
+#[tauri::command]
+pub async fn open_terminals(
+    scenario: PathBuf,
+    encoding: Option<Encoding>,
+    locale: Locale,
+    app: AppHandle,
+) -> Result<OpenedScenario, String> {
+    edit(app, move |editor| {
+        open(editor, &scenario, encoding, locale.into())
+    })
+    .await
+}
+
+/// Returns the terminals of a level of the opened scenario.
+///
+/// # Arguments
+/// * `level` - Number of the level
+/// * `locale` - Language of errors
+/// * `app` - Tauri application handle
+///
+/// # Errors
+/// The message to show, for example if the encoding is wrong.
+#[tauri::command]
+pub async fn read_terminals(
+    level: i16,
+    locale: Locale,
+    app: AppHandle,
+) -> Result<LevelText, String> {
+    edit(app, move |editor| {
+        with_scenario(editor, |scenario| {
+            let text = scenario
+                .terminals(level)
+                .map_err(|error| error.message(locale.into()))?;
+            Ok(LevelText {
+                text: text.text,
+                incomplete: text.incomplete,
+            })
+        })
+    })
+    .await
+}
+
+/// Checks a text and returns what it shows. Nothing is stored.
+///
+/// # Arguments
+/// * `text` - Terminals of a level
+/// * `locale` - Language of the findings
+/// * `app` - Tauri application handle
+///
+/// # Errors
+/// The message to show if no scenario is open.
+#[tauri::command]
+pub async fn preview_terminals(
+    text: String,
+    locale: Locale,
+    app: AppHandle,
+) -> Result<Preview, String> {
+    edit(app, move |editor| {
+        let encoding = with_scenario(editor, |scenario| Ok(scenario.encoding()))?;
+        Ok(preview(&text, encoding, locale.into()))
+    })
+    .await
+}
+
+/// Returns a picture of the opened scenario.
+///
+/// # Arguments
+/// * `id` - Number of the picture
+/// * `locale` - Language of errors
+/// * `app` - Tauri application handle
+///
+/// # Returns
+/// `None` if the scenario does not have the picture
+///
+/// # Errors
+/// The message to show if the picture cannot be converted.
+#[tauri::command]
+pub async fn terminal_picture(
+    id: i16,
+    locale: Locale,
+    app: AppHandle,
+) -> Result<Option<Picture>, String> {
+    edit(app, move |editor| {
+        let image = with_scenario(editor, |scenario| {
+            scenario
+                .picture(id)
+                .map_err(|error| error.message(locale.into()))
+        })?;
+        Ok(image.map(|image| {
+            let format = match image.format {
+                ImageFormat::Png => "png",
+                ImageFormat::Jpeg => "jpeg",
+            };
+            let data = BASE64_STANDARD.encode(&image.data);
+            Picture {
+                url: format!("data:image/{format};base64,{data}"),
+                width: image.width,
+                height: image.height,
+                cinemascope: image.cinemascope,
+            }
+        }))
+    })
+    .await
+}
+
+/// Writes the opened scenario with new terminals.
+///
+/// An existing file is replaced: the save dialog has already asked about it.
+///
+/// # Arguments
+/// * `scenario` - Path of the scenario file to write
+/// * `edits` - Every level that was edited since the scenario was opened
+/// * `locale` - Language of errors
+/// * `app` - Tauri application handle
+///
+/// # Returns
+/// The size of the file in bytes
+///
+/// # Errors
+/// The message to show, with the level or file at fault. An existing file stays
+/// as it was.
+#[tauri::command]
+pub async fn save_terminals(
+    scenario: PathBuf,
+    edits: Vec<LevelEdit>,
+    locale: Locale,
+    app: AppHandle,
+) -> Result<usize, String> {
+    let handle = app.clone();
+    run(app, "Save", move || {
+        save(
+            handle.state::<Editor>().inner(),
+            &scenario,
+            &edits,
+            locale.into(),
+        )
+    })
+    .await
+}
+
+/// Runs work on the edited scenario on a thread where it blocks nothing else.
+/// Unlike [`run`], this does not log anything, as it happens while typing.
+async fn edit<T: Send + 'static>(
+    app: AppHandle,
+    work: impl FnOnce(&Editor) -> Result<T, String> + Send + 'static,
+) -> Result<T, String> {
+    tauri::async_runtime::spawn_blocking(move || work(app.state::<Editor>().inner()))
+        .await
+        .unwrap_or_else(|error| Err(error.to_string()))
+}
+
 /// Runs slow work on a thread where it blocks nothing else, and logs its end.
 async fn run<T: Send + 'static>(
     app: AppHandle,
@@ -257,7 +541,12 @@ fn merge(
 /// Does the work of [`lint_terminals`].
 fn check(folder: &Path, language: Language) -> Result<Vec<Finding>, String> {
     let files = files::read_folder(folder).map_err(|error| error.message(language))?;
-    let findings = lint::check(&files, None).map_err(|error| error.message(language))?;
+    let found = lint::check(&files, None).map_err(|error| error.message(language))?;
+    Ok(findings(found, language))
+}
+
+/// Turns findings into those for the frontend.
+fn findings(findings: Vec<lint::Finding>, language: Language) -> Vec<Finding> {
     let findings = findings.into_iter().map(|finding| Finding {
         severity: match finding.severity() {
             Severity::Error => "error",
@@ -268,7 +557,147 @@ fn check(folder: &Path, language: Language) -> Result<Vec<Finding>, String> {
         line: finding.line,
         column: finding.column,
     });
-    Ok(findings.collect())
+    findings.collect()
+}
+
+/// Does the work of [`open_terminals`].
+fn open(
+    editor: &Editor,
+    path: &Path,
+    encoding: Option<Encoding>,
+    language: Language,
+) -> Result<OpenedScenario, String> {
+    let data = files::read(path).map_err(|error| error.message(language))?;
+    let scenario = ScenarioFile::open(data, encoding.map(Into::into)).map_err(|error| {
+        atque::Error::File {
+            path: path.display().to_string(),
+            source: Box::new(error),
+        }
+        .message(language)
+    })?;
+    let levels = scenario.levels().into_iter().map(|level| LevelEntry {
+        index: level.index,
+        name: level.name,
+        has_terminals: level.has_terminals,
+    });
+    let opened = OpenedScenario {
+        encoding: Encoding::name(scenario.encoding()),
+        warning: scenario.warning().map(|warning| warning.message(language)),
+        colors: text_colors(path),
+        levels: levels.collect(),
+    };
+    *editor.lock() = Some(scenario);
+    Ok(opened)
+}
+
+/// Returns the text colors of a scenario as CSS colors.
+///
+/// They come from the MML files in the `Scripts` folder, which is next to the
+/// scenario or, if that is in a folder for data, next to that folder.
+fn text_colors(scenario: &Path) -> Vec<String> {
+    let folders = scenario.ancestors().skip(1).take(2);
+    let folder = folders
+        .map(|folder| folder.join("Scripts"))
+        .find(|folder| folder.is_dir());
+    // The colors are no reason not to edit the text.
+    let files = folder.and_then(|folder| files::read_folder(&folder).ok());
+    let scripts: Vec<_> = files
+        .iter()
+        .flatten()
+        .filter(|(path, _)| path.to_lowercase().ends_with(".mml"))
+        .map(|(_, data)| String::from_utf8_lossy(data))
+        .collect();
+    terminal::text_colors(scripts.iter().map(|script| script.as_ref()))
+        .iter()
+        .map(|[red, green, blue]| format!("#{red:02x}{green:02x}{blue:02x}"))
+        .collect()
+}
+
+/// Does something with the opened scenario.
+fn with_scenario<T>(
+    editor: &Editor,
+    work: impl FnOnce(&mut ScenarioFile) -> Result<T, String>,
+) -> Result<T, String> {
+    // The frontend offers nothing that needs a scenario before it opens one.
+    work(editor.lock().as_mut().ok_or("no scenario is open")?)
+}
+
+/// Does the work of [`preview_terminals`].
+fn preview(text: &str, encoding: TextEncoding, language: Language) -> Preview {
+    let layout =
+        terminal::from_text(text, encoding).and_then(|chunk| terminal::layout(&chunk, encoding));
+    let groups = layout.ok().map(|terminals| {
+        let lines = terminal::group_lines(text);
+        let terminals = terminals.into_iter().zip(lines).enumerate();
+        terminals
+            .flat_map(|(number, (terminal, lines))| {
+                let groups = terminal.groups.into_iter().zip(lines);
+                groups.map(move |(layout, line)| group(layout, line, number))
+            })
+            .collect()
+    });
+    Preview {
+        findings: findings(lint::check_text(text, encoding), language),
+        groups,
+    }
+}
+
+/// Turns a group into one for the frontend.
+fn group(layout: GroupLayout, line: usize, terminal: usize) -> Group {
+    let runs = |runs: Vec<terminal::TextRun>| {
+        runs.into_iter()
+            .map(|run| Run {
+                text: run.text,
+                bold: run.bold,
+                italic: run.italic,
+                underline: run.underline,
+                color: run.color,
+            })
+            .collect()
+    };
+    Group {
+        line,
+        terminal,
+        kind: layout.kind.name(),
+        argument: layout.argument,
+        placement: match layout.placement {
+            Placement::Left => "left",
+            Placement::Right => "right",
+            Placement::Center => "center",
+        },
+        lines: layout.lines.into_iter().map(runs).collect(),
+    }
+}
+
+/// Does the work of [`save_terminals`].
+fn save(
+    editor: &Editor,
+    path: &Path,
+    edits: &[LevelEdit],
+    language: Language,
+) -> Result<usize, String> {
+    let message = |error: FileError| error.message(language);
+    files::check_new_file(path, true).map_err(message)?;
+    let data = with_scenario(editor, |scenario| {
+        for edit in edits {
+            scenario
+                .set_terminals(edit.level, &edit.text)
+                .map_err(|error| {
+                    let mut levels = scenario.levels().into_iter();
+                    let name = levels
+                        .find(|level| level.index == edit.level)
+                        .map_or_else(String::new, |level| format!(" {}", level.name));
+                    atque::Error::File {
+                        path: format!("{}{name}", edit.level),
+                        source: Box::new(error),
+                    }
+                    .message(language)
+                })?;
+        }
+        scenario.to_bytes().map_err(|error| error.message(language))
+    })?;
+    files::write_file(path, &data).map_err(message)?;
+    Ok(data.len())
 }
 
 /// Turns warnings into messages for the user.
@@ -381,6 +810,81 @@ mod tests {
             [("a.term.txt", 1, "error"), ("a.term.txt", 2, "error")]
         );
         assert!(findings[1].message.contains("#INFORMATION"));
+    }
+
+    #[test]
+    fn terminals_are_edited_in_the_scenario_file() {
+        let dir = folder("edit");
+        let (old, new) = (dir.join("a.sceA"), dir.join("b.sceA"));
+        fs::write(&old, scenario()).unwrap();
+        fs::write(&new, "old").unwrap();
+        let editor = Editor::default();
+        let edit = |text: &str| {
+            [LevelEdit {
+                level: 0,
+                text: text.to_owned(),
+            }]
+        };
+        assert!(save(&editor, &new, &[], Language::English).is_err());
+
+        let opened = open(&editor, &old, None, Language::Japanese).unwrap();
+        assert_eq!(opened.encoding, "shift-jis");
+        assert_eq!(opened.levels[0].name, "Level");
+        assert!(!opened.levels[0].has_terminals);
+
+        let text = "#TERMINAL 0\n#INFORMATION\n接続中\n#ENDTERMINAL 0\n";
+        let error = save(
+            &editor,
+            &new,
+            &edit(&text.replace("接", "😀")),
+            Language::Japanese,
+        );
+        assert!(error.unwrap_err().starts_with("0 Level：3行目"));
+        assert_eq!(fs::read(&new).unwrap(), b"old");
+
+        let size = save(&editor, &new, &edit(text), Language::Japanese).unwrap();
+        assert_eq!(size, fs::read(&new).unwrap().len());
+        assert!(fs::read(&old).unwrap() == scenario());
+        let opened = open(&editor, &new, None, Language::Japanese).unwrap();
+        assert!(opened.levels[0].has_terminals);
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn text_colors_come_from_the_scripts() {
+        let dir = folder("colors");
+        let scenario = dir.join("Data/a.sceA");
+        assert_eq!(text_colors(&scenario)[5], "#ffe700");
+        fs::create_dir_all(dir.join("Data")).unwrap();
+        fs::create_dir(dir.join("Scripts")).unwrap();
+        let mml = "<interface><color index=\"23\" red=\"0\" green=\"0\" blue=\"1\"/></interface>";
+        fs::write(dir.join("Scripts/Terminals.mml"), mml).unwrap();
+        assert_eq!(text_colors(&scenario)[5], "#0000ff");
+        // The nearest folder is the one of the scenario.
+        fs::create_dir(dir.join("Data/Scripts")).unwrap();
+        assert_eq!(text_colors(&scenario)[5], "#ffe700");
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn previews_show_groups_or_mistakes() {
+        let text = "#TERMINAL 0\n#LOGON 1\na\n#PICT 7 RIGHT\n$Bb\n#ENDTERMINAL 0\n";
+        let shown = preview(text, TextEncoding::ShiftJis, Language::English);
+        assert!(shown.findings.is_empty());
+        let groups = shown.groups.unwrap();
+        let places: Vec<_> = groups
+            .iter()
+            .map(|group| (group.line, group.kind, group.argument, group.placement))
+            .collect();
+        assert_eq!(
+            places,
+            [(1, "LOGON", Some(1), "left"), (4, "PICT", Some(7), "right")]
+        );
+        assert!(groups[1].lines[0][0].bold);
+
+        let broken = preview("#TERMINAL 0\n", TextEncoding::ShiftJis, Language::English);
+        assert!(broken.groups.is_none());
+        assert_eq!(broken.findings[0].severity, "error");
     }
 
     #[test]

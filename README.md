@@ -29,7 +29,7 @@ atque lint "Map"                       # Find mistakes in the terminals
 atque merge "Map" "New Map.sceA"       # Make a scenario from the folder
 ```
 
-See [Command Line](app/docs/content/en/command-line.md) for details. The [desktop app](app/docs/content/en/desktop-app.md) does the same with a screen; start it with `pnpm run dev:tauri`.
+See [Command Line](app/docs/content/en/command-line.md) for details. The [desktop app](app/docs/content/en/desktop-app.md) does the same with a screen, and also edits terminals without a split; start it with `pnpm run dev:tauri`.
 
 ## Development
 

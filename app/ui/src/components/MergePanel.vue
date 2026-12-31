@@ -2,6 +2,10 @@
 import { ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 
+import DocumentExport16 from '@carbon/icons/es/document--export/16.js';
+import Folder16 from '@carbon/icons/es/folder/16.js';
+import Merge16 from '@carbon/icons/es/merge/16.js';
+
 import {
   type Encoding,
   type MergeReport,
@@ -74,12 +78,14 @@ const merge = () =>
       :label="t('folder')"
       :path="folder"
       :button="t('choose_folder')"
+      :icon="Folder16"
       @choose="chooseFolder"
     />
     <path-field
       :label="t('scenario')"
       :path="scenario"
       :button="t('choose_scenario')"
+      :icon="DocumentExport16"
       :helper="t('scenario_hint')"
       @choose="chooseScenario"
     />
@@ -96,6 +102,7 @@ const merge = () =>
     />
     <cds-button class="run" :disabled.prop="!folder || !scenario" @click="merge">
       {{ t('merge') }}
+      <cds-icon slot="icon" :icon.prop="Merge16" />
     </cds-button>
     <task-result
       :error="error"

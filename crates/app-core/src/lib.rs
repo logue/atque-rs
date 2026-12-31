@@ -6,4 +6,4 @@ mod error;
 mod logging;
 
 pub use error::AppError;
-pub use logging::{init_logging, send_log, send_log_with_handle, LogLevel, ResultExt};
+pub use logging::{LogLevel, ResultExt, init_logging, send_log, send_log_with_handle};

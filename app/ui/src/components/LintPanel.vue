@@ -2,6 +2,9 @@
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 
+import Folder16 from '@carbon/icons/es/folder/16.js';
+import SpellCheck16 from '@carbon/icons/es/spell-check/16.js';
+
 import { type Finding, useAppCommands } from '@/composables/useAppCommands';
 import { useFileSystem } from '@/composables/useFileSystem';
 import { useTask } from '@/composables/useTask';
@@ -54,9 +57,13 @@ const lint = () => run(() => lintTerminals(folder.value));
       :label="t('folder')"
       :path="folder"
       :button="t('choose_folder')"
+      :icon="Folder16"
       @choose="chooseFolder"
     />
-    <cds-button class="run" :disabled.prop="!folder" @click="lint">{{ t('lint') }}</cds-button>
+    <cds-button class="run" :disabled.prop="!folder" @click="lint">
+      {{ t('lint') }}
+      <cds-icon slot="icon" :icon.prop="SpellCheck16" />
+    </cds-button>
     <task-result
       :error="error"
       :success="summary"
