@@ -6,6 +6,13 @@
 pnpm build:tauri
 ```
 
+## リリース
+
+1. `app.env`の`VERSION`を変更し、`pnpm --filter atque-ui sync:env`を実行します。続けて`cargo check`を実行し、`Cargo.lock`を更新します。
+2. `.github/release-notes.md`を更新し、変更を`main`にマージします。
+3. `v0.1.0`のようなタグをpushします。`VERSION`と一致しない場合、リリースのワークフローは停止します。
+4. ワークフローは、インストーラーを下書きのリリースに添付します。動作を確かめてから、下書きを公開します。
+
 ## Linuxビルド
 
 `docker/`と`scripts/`の補助スクリプトを使って再現可能なビルドを行います。

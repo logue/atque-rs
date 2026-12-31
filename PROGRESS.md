@@ -38,3 +38,7 @@ Milestones and progress updates. The tasks of each phase are in `PLAN.md` §4.
 - [x] ターミナルのリンター（2026-12-31）
 - [x] 文字コードごとの違いを `encoding.rs` に集約し、Big5 等を追加できる形に整理（2026-12-31。Big5 自体は未対応）
 - [x] MML のコメントによる文字コードの指定（2026-12-31）
+
+## リリース
+
+- [x] 0.1.0 の準備（2026-12-31。タグの push と公開は未実施）

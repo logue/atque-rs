@@ -123,11 +123,12 @@ git push origin v{VERSION}
 
 ## バージョン管理
 
-常に以下のバージョンを同期させてください：
+`app.env`の`VERSION`を変更し、`pnpm --filter atque-ui sync:env`を実行してください。次のファイルに反映されます。
 
-- `package.json` → `version`
+- `app/ui/package.json` → `version`
 - `crates/app-core/tauri.conf.json` → `version`
 - `crates/app-core/Cargo.toml` → `version`
+- `crates/atque/Cargo.toml` → `version`
 
 ## トラブルシューティング
 

@@ -123,11 +123,12 @@ git push origin v{VERSION}
 
 ## Version Management
 
-Always keep versions synchronized across:
+Set `VERSION` in `app.env` and run `pnpm --filter atque-ui sync:env`. It copies the version to:
 
-- `package.json` → `version`
+- `app/ui/package.json` → `version`
 - `crates/app-core/tauri.conf.json` → `version`
 - `crates/app-core/Cargo.toml` → `version`
+- `crates/atque/Cargo.toml` → `version`
 
 ## Troubleshooting
 
