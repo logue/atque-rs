@@ -6,6 +6,16 @@
   },
   {
     "type": "file",
+    "name": "command-line",
+    "label": "コマンドライン"
+  },
+  {
+    "type": "file",
+    "name": "desktop-app",
+    "label": "デスクトップアプリ"
+  },
+  {
+    "type": "file",
     "name": "developer-setup",
     "label": "開発セットアップ"
   },
@@ -13,6 +23,11 @@
     "type": "file",
     "name": "architecture",
     "label": "アーキテクチャ"
+  },
+  {
+    "type": "dir",
+    "name": "design",
+    "label": "設計"
   },
   {
     "type": "file",

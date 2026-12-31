@@ -2,6 +2,10 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod command;
+/// File access, shared with the `atque` command. The `atque` library itself
+/// never touches the file system.
+#[path = "../../atque/src/bin/atque/files.rs"]
+mod files;
 
 fn main() {
     tauri::Builder::default()
@@ -14,9 +18,10 @@ fn main() {
         .plugin(tauri_plugin_log::Builder::new().build())
         // Register command handlers
         .invoke_handler(tauri::generate_handler![
-            command::echo_message,
             command::get_app_version,
-            command::process_data
+            command::lint_terminals,
+            command::merge_scenario,
+            command::split_scenario
         ])
         .setup(|app| {
             // Initialize logging system with app handle

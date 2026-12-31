@@ -79,9 +79,11 @@ Add new composables to `app/ui/src/composables/` following the `use*` naming con
 
 Existing composables:
 
+- `useAppCommands.ts` — typed wrappers around the Tauri commands
 - `useFileSystem.ts` — open/save dialogs via Tauri fs plugin
 - `useLogger.ts` — subscribes to backend log events
 - `useNotification.ts` — system notifications
+- `useTask.ts` — runs a split or merge, and keeps its report or error
 
 ## Notifications
 

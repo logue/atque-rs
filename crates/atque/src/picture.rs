@@ -1,0 +1,204 @@
+//! Pictures and color tables: conversion of `PICT` and `clut` resources.
+//!
+//! The formats are described in `app/docs/content/en/design/resources.md`.
+
+mod bmp;
+pub(crate) mod clut;
+mod jpeg;
+mod pict;
+mod png;
+
+use crate::scenario::PictureMode;
+use crate::{Error, Result};
+
+/// Width of the pictures that Cinemascope fits into half of the terminal.
+const DOUBLE_WIDTH: usize = 614;
+/// Width of the frame that Cinemascope writes, which is what the games expect.
+const FRAME_WIDTH: usize = 307;
+
+/// Color as red, green and blue.
+pub(crate) type Color = [u8; 3];
+
+/// Pixels of a picture, row by row from the top.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Pixels {
+    /// One index into the palette of up to 256 colors for each pixel.
+    Indexed {
+        palette: Vec<Color>,
+        indices: Vec<u8>,
+    },
+    /// One color for each pixel.
+    Direct(Vec<Color>),
+}
+
+/// A bitmap picture.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Picture {
+    width: usize,
+    height: usize,
+    pixels: Pixels,
+    /// The frame has half of the width, so that the picture fills the terminal.
+    cinemascope: bool,
+}
+
+impl Picture {
+    /// Returns whether the pictures look the same.
+    fn looks_like(&self, other: &Self) -> bool {
+        (self.width, self.height) == (other.width, other.height) && self.colors().eq(other.colors())
+    }
+
+    /// Returns the color of each pixel.
+    fn colors(&self) -> Box<dyn Iterator<Item = Color> + '_> {
+        match &self.pixels {
+            Pixels::Indexed { palette, indices } => {
+                Box::new(indices.iter().map(|&index| palette[usize::from(index)]))
+            }
+            Pixels::Direct(colors) => Box::new(colors.iter().copied()),
+        }
+    }
+}
+
+/// PNG or JPEG file for a `PICT` resource.
+pub(crate) struct PictureFile {
+    pub extension: &'static str,
+    pub data: Vec<u8>,
+    /// The picture was made with Cinemascope. A PNG cannot express this, so
+    /// [`from_file`] needs it.
+    pub cinemascope: bool,
+    /// How the resource holds the picture.
+    pub mode: PictureMode,
+}
+
+/// `PICT` resource for a picture file.
+pub(crate) struct PictResource {
+    pub data: Vec<u8>,
+    /// Palette of an edited indexed picture. `None` if the picture looks like
+    /// the original, or if it has no palette.
+    pub new_palette: Option<Vec<Color>>,
+}
+
+/// Converts a `PICT` resource to a file.
+///
+/// # Returns
+///
+/// The JPEG file in the resource, or a PNG file that also keeps the resource.
+///
+/// # Errors
+///
+/// Fails if the picture is damaged, or is not a single bitmap.
+pub(crate) fn to_file(resource: &[u8]) -> Result<PictureFile> {
+    if let Some(file) = pict::jpeg_file(resource) {
+        return Ok(PictureFile {
+            extension: "jpg",
+            data: file.to_vec(),
+            cinemascope: false,
+            mode: PictureMode::Legacy,
+        });
+    }
+    let (picture, embedded) = pict::read(resource)?;
+    Ok(PictureFile {
+        extension: "png",
+        data: match embedded {
+            Some(file) => png::with_original(file, resource)?,
+            None => png::write(&picture, Some(resource))?,
+        },
+        cinemascope: picture.cinemascope,
+        mode: mode_of(embedded),
+    })
+}
+
+fn mode_of(embedded: Option<&[u8]>) -> PictureMode {
+    match embedded {
+        Some(_) => PictureMode::Embed,
+        None => PictureMode::Legacy,
+    }
+}
+
+/// Converts a PNG, BMP or JPEG file to a `PICT` resource.
+///
+/// # Arguments
+///
+/// * `file` - The file. If it is a PNG file with the resource that it was made
+///   from, and still looks the same, that resource is used.
+/// * `cinemascope` - Whether the picture has twice the width of its frame. Such
+///   a picture is never embedded, because Aleph One would cut its right half.
+/// * `mode` - How the resource holds the picture. `None` keeps the way of an
+///   unchanged picture, and uses `default` for others. JPEG files are always
+///   stored as they are.
+///
+/// # Errors
+///
+/// Fails if the file is damaged, has transparent pixels or is too large.
+pub(crate) fn from_file(
+    file: &[u8],
+    cinemascope: bool,
+    mode: Option<PictureMode>,
+    default: PictureMode,
+) -> Result<PictResource> {
+    if jpeg::is_jpeg(file) {
+        if cinemascope {
+            return Err(Error::Invalid(
+                "a Cinemascope picture cannot be a JPEG file",
+            ));
+        }
+        let (width, height) = jpeg::size(file).ok_or(Error::Invalid("not a valid JPEG file"))?;
+        return Ok(PictResource {
+            data: pict::write_embedded(file, width, height)?,
+            new_palette: None,
+        });
+    }
+    let is_bmp = bmp::is_bmp(file);
+    let (mut picture, original) = if is_bmp {
+        (bmp::read(file)?, None)
+    } else {
+        png::read(file)?
+    };
+    if cinemascope && picture.width != DOUBLE_WIDTH {
+        return Err(Error::Invalid(
+            "a Cinemascope picture must be 614 pixels wide",
+        ));
+    }
+    picture.cinemascope = cinemascope;
+    let mode = mode.map(|mode| {
+        if cinemascope {
+            PictureMode::Legacy
+        } else {
+            mode
+        }
+    });
+    let mut unchanged = false;
+    if let Some(resource) = original
+        && let Ok((original, embedded)) = pict::read(&resource)
+        && original.looks_like(&picture)
+    {
+        unchanged = true;
+        let same_mode = mode.is_none_or(|mode| mode == mode_of(embedded));
+        if same_mode && original.cinemascope == cinemascope {
+            return Ok(PictResource {
+                data: resource,
+                new_palette: None,
+            });
+        }
+    }
+    let data = match mode.unwrap_or(default) {
+        PictureMode::Embed if !cinemascope => {
+            let file = if is_bmp {
+                png::write(&picture, None)?
+            } else {
+                png::without_original(file)
+            };
+            pict::write_embedded(&file, picture.width, picture.height)?
+        }
+        _ => pict::write(&picture)?,
+    };
+    Ok(PictResource {
+        data,
+        new_palette: match picture.pixels {
+            Pixels::Indexed { palette, .. } if !unchanged => Some(palette),
+            _ => None,
+        },
+    })
+}
+
+#[cfg(test)]
+mod tests;

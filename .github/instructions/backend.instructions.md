@@ -25,7 +25,7 @@ pub async fn my_command(app: AppHandle, param: String) -> Result<String, String>
 
 ```rust
 // main.rs — add to generate_handler!
-tauri::generate_handler![echo_message, get_app_version, process_data, my_command]
+tauri::generate_handler![get_app_version, lint_terminals, merge_scenario, split_scenario, my_command]
 ```
 
 Tauri commands **must** return `Result<T, String>`.

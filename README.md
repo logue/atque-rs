@@ -9,7 +9,7 @@
 Splits and merges [Marathon](https://alephone.lhowon.org/) / Aleph One scenarios. It is a Rust port of [Atque](https://codeberg.org/treellama/atque), written from scratch.
 
 > [!NOTE]
-> Atque-rs is at an early stage: splitting and merging are not implemented yet, and the app still shows the sample screen of its template. See [PLAN.md](PLAN.md) for the design and the roadmap (in Japanese).
+> Atque-rs is at an early stage: the `atque` command and the desktop app split and merge scenarios, but there are no releases yet. See [PLAN.md](PLAN.md) for the design and the roadmap (in Japanese).
 
 ## Tech Stack
 
@@ -19,6 +19,17 @@ Splits and merges [Marathon](https://alephone.lhowon.org/) / Aleph One scenarios
 - **Tooling**: pnpm, Rstack (Rsbuild, Rstest, Rspress), Oxlint, Oxfmt
 
 The layout is based on [fullerene-tauri-starter](https://github.com/logue/fullerene-tauri-starter).
+
+## Usage
+
+```bash
+cargo install --path crates/atque
+atque split "Map.sceA" "Map"           # Make a folder of editable files
+atque lint "Map"                       # Find mistakes in the terminals
+atque merge "Map" "New Map.sceA"       # Make a scenario from the folder
+```
+
+See [Command Line](app/docs/content/en/command-line.md) for details. The [desktop app](app/docs/content/en/desktop-app.md) does the same with a screen; start it with `pnpm run dev:tauri`.
 
 ## Development
 

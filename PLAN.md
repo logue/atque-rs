@@ -78,24 +78,30 @@ atque-rs/
 ├── oxc.config.ts                 # Oxlint / Oxfmt
 ├── crates/
 │   ├── atque/                    # コアクレート（crate-type = ["cdylib", "rlib"]）
-│   │   ├── Cargo.toml            # features（予定）: default = ["cli"], cli, wasm
+│   │   ├── Cargo.toml            # features: default = ["cli"], cli, wasm（予定）
 │   │   ├── src/
 │   │   │   ├── lib.rs            # コア API（FS 非依存、&[u8] in/out）
-│   │   │   ├── error.rs          # （予定）
-│   │   │   ├── wad/              # （予定）WAD2 パーサー / シリアライザ
-│   │   │   ├── macbinary/        # （予定）MacBinary II
-│   │   │   ├── encoding/         # （予定）UTF-8 / MacJapanese / MacRoman
-│   │   │   ├── resources/        # （予定）
-│   │   │   │   ├── term.rs
-│   │   │   │   ├── str_list.rs
-│   │   │   │   ├── media.rs      # medi チャンク（Chisel ハック保護）
-│   │   │   │   ├── pict.rs       # QuickDraw オペコードデコーダ
-│   │   │   │   └── clut.rs
+│   │   │   ├── error.rs          # エラー型
+│   │   │   ├── lint.rs           # ターミナルのリンター（結合とは独立）
+│   │   │   ├── message.rs        # 警告とエラーの日本語訳
+│   │   │   ├── bytes.rs          # 範囲検査付きの読み取り（内部用）
+│   │   │   ├── wad.rs            # WAD2 パーサー / シリアライザ
+│   │   │   ├── macbinary.rs      # MacBinary II
+│   │   │   ├── media.rs          # `medi` の種類の読み取り（書き換えはしない）
+│   │   │   ├── resource.rs       # リソースフォークと WAD 内のリソース
+│   │   │   ├── scenario.rs       # 分割と結合（scenario/ に設定、レベル、リソースの処理）
+│   │   │   ├── str_list.rs       # `STR#` ⇄ UTF-8 テキスト
+│   │   │   ├── terminal.rs       # `term` ⇄ `.term.txt`（terminal/ に書式と行数計算）
+│   │   │   ├── tag.rs            # 4 文字のタグ（内部用）
+│   │   │   ├── encoding.rs       # Shift_JIS / MacRoman ⇄ UTF-8
+│   │   │   ├── picture.rs        # `PICT` ⇄ PNG / JPEG、BMP の読み取り、`clut` ⇄ `.act`（内部用）
+│   │   │   ├── sound.rs          # `snd ` ⇄ WAV（内部用）
 │   │   │   ├── wasm.rs           # （予定）#[cfg(feature = "wasm")] wasm-bindgen による同期 API
 │   │   │   └── bin/
-│   │   │       ├── atque.rs      # （予定）required-features = ["cli"]（clap）
-│   │   │       └── atque/        # （予定）CLI 専用モジュール（ファイル入出力等）
-│   │   └── tests/                # （予定）ラウンドトリップ等の結合テスト + fixtures/
+│   │   │       └── atque/        # required-features = ["cli"]（clap）
+│   │   │           ├── main.rs   # 引数と表示
+│   │   │           └── files.rs  # ファイル入出力
+│   │   └── tests/                # 結合テスト。実データは ATQUE_TEST_DATA で指定し、同梱しない
 │   └── app-core/                 # Tauri アプリ（パッケージ名 atque-desktop）
 │       ├── capabilities/         # Tauri の権限
 │       ├── icons/
@@ -145,47 +151,61 @@ atque-rs/
 - **フォールバック**: 用途が限られるため GPL でも支障はない。フルスクラッチが現実的でない箇所（上流コードの参照が不可欠な場合など）が出たときは、MIT に固執せず、上流 Atque に合わせてプロジェクト全体を **GPL-2.0** に切り替える選択肢を残す。
   - GPL-2.0 であれば、Atque が「GPL-2.0-only」でも「GPL-2.0 or later」でも Atque 由来のコードを取り込める。
   - 一方、GPL-2.0 と GPL-3.0 は非互換のため、Aleph One（GPL-3.0）のコードは取り込めない。Aleph One はデータ解釈の挙動を確認するための参照に留める。
-- **上流ライセンス表記の不確かさ**: Aleph One は元々 GPL-2.0 で、のちに GPL-3.0 へ移行している。Atque は同じ作者によるもので、2014 年時点で UTF-8 ⇄ ASCII（MacRoman）変換など Aleph One 由来のコードを含んでいた。Atque の GPL-2.0 表記は Aleph One の GPL-3.0 移行時の変更漏れである可能性が高く、Atque のコードの実効ライセンスは GPL-3.0 かもしれない。
-  - そのため「GPL-2.0 なら Atque のコードを安全に取り込める」とは言い切れない。現時点では Atque・Aleph One のどちらのコードも取り込まず、フルスクラッチを徹底する。
-  - 特に文字コード変換は Aleph One 由来のコードが含まれる箇所のため、上流の実装を参照しない。独自の変換テーブルも持たず、既存のエンコーディングクレートに任せる（§3.2）。
-  - フォールバックが必要になった時点で、上流の作者に Atque のライセンスの意図を確認してから GPL-2.0 / GPL-3.0 を決める。
+- **上流のライセンス表記**（2026-12-30 確認、`2f5927f`）: Atque のソースファイルの多くは、ヘッダーに「GPL version 2, or (at your option) any later version」と明記している。`COPYING.txt` は GPL-2.0 の本文だが、GPL-2.0-only ではない。
+  - したがって、これらのファイルは GPL-3.0 のプロジェクトにも取り込める。フォールバック先を GPL-3.0 にすれば、Atque と Aleph One の両方を参照できる可能性がある。
+  - ただし `atque.cpp`、`ferro/AStream.*`（Aleph One から派生と記載）、同梱の EasyBMP にはこのヘッダーがない。取り込む場合はファイルごとに確認する。
+  - 現時点では、どちらのコードも取り込まず、フルスクラッチを徹底する。
+  - 文字コード変換は独自の変換テーブルを持たず、既存のエンコーディングクレートに任せる（§3.2）。
 
 ## 3. ✅ Decision（Core Technical Specifications）
 
-### 3.1. バイナリ解析と非破壊ラウンドトリップ（`wad/` & `resources/media.rs`）
+### 3.1. バイナリ解析と非破壊ラウンドトリップ（`wad.rs` & `media.rs`）
 
 - **リファレンス準拠**: [treellama/atque](https://codeberg.org/treellama/atque) の `ferro/` ディレクトリおよび `split.cpp` / `merge.cpp` が扱うバイナリレイアウトを互換性の基準とする（コードではなく仕様として参照する。§2.6）。
-- **Chisel 複数液体ハックの保護**:
-  - マップ内の `medi` チャンク（`media_definition`）に含まれる `texture`（`shape_descriptor` / `u16`）に対し、現在の環境テクスチャセットとの整合性チェックによるゼロクリア（サニタイズ）を行わない。
-  - 分割時に抽出した生の `shape_descriptor` 値をそのまま保持し、結合時に無加工で書き戻す。
+- **複数液体の保護**:
+  - 1 つのマップに、環境テクスチャセットと異なるものも含めて複数種類の液体を置いたシナリオがある。RubiconX ではレベル 19 と 64 に溶岩とグーが混在する。初期の日本語版（2007 年頃）では、これらの片方が消える問題を解決できず、マップに日本語を手作業で流し込んでいた。
+  - 種類（`medi` のオフセット 0）を環境と照合して液体を消したり書き換えたりせず、`medi` チャンク全体を無加工で書き戻す。
+  - 2026-12-30 の確認で、実データの `texture` はすべて `0xFFFF` で、Aleph One が実行時に種類から決めていることが分かった。当初の「`texture`（`shape_descriptor`）を保護すればよい」という理解は誤り。
 - **未知チャンクの保持**: コアが明示的にテキスト・画像変換を行わないマップジオメトリチャンク（PNTS, LINS, POLY, EPNT 等）は、生のバイトスライスとしてそのまま再結合する。
 
-### 3.2. 文字コード戦略（`encoding/`）
+### 3.2. 文字コード戦略（`encoding.rs`）
 
 - **正規エンコーディングは MacJapanese**: シナリオバイナリ（WAD / リソース）内のテキストの正は MacJapanese とする。
 - **内部標準の UTF-8 化**: 分割出力されるテキストファイル（TERM、MML、STR#）および AI 翻訳パイプラインとの入出力はすべて UTF-8 に統一する（編集用の中間表現であり、バイナリへは MacJapanese に戻して書き込む）。
 - **エンコーディング指定と自動判別**:
 
-  | 操作  | オプション                                         | 挙動                                                                                                                                  |
-  | ----- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-  | Split | `--encoding <auto\|utf8\|mac-japanese\|mac-roman>` | `auto`（既定）時は UTF-8 バリデーションを行い、不正なバイト列を含む場合は MacJapanese としてデコードする。MacRoman は明示指定時のみ。 |
-  | Merge | `--target-encoding <mac-japanese\|mac-roman>`      | 既定は `mac-japanese`。既存エンジン互換の出力のみをサポートする。                                                                     |
+  | 操作  | オプション                                       | 挙動                                                                                                                                |
+  | ----- | ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
+  | Split | `--encoding <auto\|shift-jis\|mac-roman\|utf-8>` | `auto`（既定）時は UTF-8 バリデーションを行い、不正なバイト列を含む場合は Shift_JIS としてデコードする。MacRoman は明示指定時のみ。 |
+  | Merge | `--target-encoding <shift-jis\|mac-roman>`       | 既定は `atque.toml` の値、なければ `shift-jis`。既存エンジン互換の出力のみをサポートする。                                          |
 
-- **変換は既存クレートに任せる**: 日本語改造版で独自テーブルをやめて libiconv に切り替えたのと同じ考え方で、`encoding/` は独自の変換テーブルを持たず、エンコーディングクレートの薄いラッパーとする。
-  - 第一候補は `encoding_rs`（Pure Rust のため Wasm でも動作。Shift_JIS と MacRoman（`macintosh`）に対応）。
+- **変換は既存クレートに任せる**: 日本語改造版で独自テーブルをやめて libiconv に切り替えたのと同じ考え方で、`encoding.rs` は独自の変換テーブルを持たず、エンコーディングクレートの薄いラッパーとする。
+  - `encoding_rs` を採用する（Pure Rust のため Wasm でも動作。Shift_JIS と MacRoman（`macintosh`）に対応）。
   - **選定条件**: Pure Rust であること（C ライブラリに依存すると `wasm` feature でビルドできない）、ライセンスが MIT と両立すること。GPL 系であれば別のクレートに変更する。
-  - `encoding_rs` の Shift_JIS は WHATWG 仕様（Windows-31J 相当）のため、MacJapanese 固有の Apple 拡張文字は対応表どおりには変換されない可能性がある。ただし日本語シナリオでは丸数字（①）やローマ数字などの機種依存文字は使われておらず、実用上は JIS X 0208 の範囲に収まるため、特別な対応はしない。
+  - `encoding_rs` のライセンスは「(Apache-2.0 OR MIT) AND BSD-3-Clause」で、MIT と両立する。
+  - `encoding_rs` の Shift_JIS は WHATWG 仕様（Windows-31J 相当）で、NEC・IBM の拡張文字を含む。当初は「機種依存文字は使われていない」と想定していたが、RubiconX 日本語版は、文字化けの演出に `㍻` や `㌘` などを使っている。Windows の Shift_JIS（CP932）の範囲には収まるが、JIS X 0208 には含まれない。
+  - 日本語版の M1A1 と RubiconX のターミナル計 406 件で、デコードして再エンコードした結果が元のバイト列とすべて一致することを確認した（2026-12-30）。RubiconX 日本語版の 2019 年版は、Atque の日本語改造版（Atque-JP）で分割・結合されたもの。MacJapanese 固有の Apple 拡張文字への特別な対応はしない。
+  - Apple の Shift_JIS 固有の 1 バイト文字（`0x80`、`0xA0`、`0xFD`〜`0xFF`）は、M1A1 日本語版のゲーム本体（`Marathon.appl`）の `STR#` に 2 か所ある（`™` と `…`）。シナリオのファイルにはないため、エラーのままとする。
+  - 自動判別は、シナリオ内のすべてのテキストをまとめて行う。半角カナの「ﾃｽ」のように、短い Shift_JIS のテキストは UTF-8 としても正しいことがあるため。
+  - 同じ JIS の文字が macOS と Windows で異なる Unicode になるもの（`〜` と `～`、`—` と `―` など 6 組）は、結合時にどちらも受け付ける。macOS の日本語入力は Windows と異なる側を出力するため。
   - 変換できない文字が現れた場合は、黙って置き換えずにエラーとして報告する（Merge 時に文字化けしたバイナリを出力しないため）。
-- **UTF-8 出力は将来の拡張**: 次世代 Aleph One JP 向けに UTF-8 版シナリオの規格を作る可能性はあるが、現時点では実装しない。`--target-encoding` に値を追加するだけで対応できるよう、エンコーダは差し替え可能な設計にしておく。
+- **UTF-8 出力は将来の拡張**: Aleph One JP 本体の UTF-8 への移行が検討されているが、現時点では実装しない。`--target-encoding` に値を追加するだけで対応できるよう、エンコーダは差し替え可能な設計にしておく。移行時には、次の点を本体側と合わせて決める。
+  - `STR#` の 1 文字列は最大 255 バイトのため、全角文字は Shift_JIS の 127 文字から UTF-8 では 85 文字に減る。
+  - バイナリにはエンコーディングを示す情報がないため、エンジンが判別する方法が必要になる。
 
-### 3.3. PICT デコーダと全画面ターミナル再現（`resources/pict.rs`）
+### 3.3. PICT デコーダと全画面ターミナル再現（`picture/pict.rs`）
 
-- **仮想スクリーン描画**: `picFrame` のバウンディングボックスで出力画像を切り抜かず、ターミナル全体の仮想キャンバス（640×480）を確保した上で、QuickDraw オペコード（`PackBitsRect`, `DirectBitsRect` 等）の `dstRect` 座標へクリッピングなしでピクセルを展開する。
+- **分割時の変換**: 枠いっぱいの単一ビットマップだけを PNG にする。それ以外（複数の部品、描画命令、拡大縮小、JPEG など）は、PNG にすると情報が失われるため `.pct` のまま残し、警告する。
+- **仮想スクリーン描画**（ターミナルビューア用、未実装）: `picFrame` のバウンディングボックスで出力画像を切り抜かず、ターミナル全体の仮想キャンバス（640×480）を確保した上で、QuickDraw オペコード（`PackBitsRect`, `DirectBitsRect` 等）の `dstRect` 座標へクリッピングなしでピクセルを展開する。
 - **安全性の担保**: 破損した `dstRect` 座標によるパニックを防ぐため、仮想キャンバス境界での安全なバウンダリチェックを実装する。
 
 ### 3.4. ターミナルテキストのフォント（`packages/terminal-viewer`）
 
 Aleph One JP がゲーム内で使うフォントに合わせ、ターミナルテキストは**源ノ等幅（Source Han Mono）**で描画する。ゲーム内の見た目（文字幅・レイアウト）と一致させつつ、`$I`（イタリック）にも対応できる。
+
+- **文字幅**: 源ノ等幅の半角は 2/3 em で、全角の半分ではない（全角 2 文字と半角 3 文字が同じ幅。実測では、12 ポイントで半角 8、全角 12 ピクセル）。英語版の Courier Prime も 0.6 em で、半角 1/2 em のフォントを使うとアスキーアートが横に潰れる。代替フォントにも 1/2 em のものを使わない。
+- **行数**: `term` の行数は、この幅で数える。1 バイト 7 ピクセルという数え方は保存値と最もよく一致するが、分割・結合ツールの数え方であり、ゲームの描画とは異なる。
+- **オリジナル版**: 英語版は Courier、日本語版は Osaka（プロポーショナル）で表示していた。ビューアは Aleph One JP に合わせ、Osaka での表示は再現しない。
 
 - **出典**: [logue/alephone `merge-upstream-2026` ブランチの `data/Japanese_Font/Subset Font/`](https://github.com/logue/alephone/tree/merge-upstream-2026/data/Japanese_Font/Subset%20Font)。Shift_JIS の範囲にサブセット化済み（1書体あたり約 1.7〜2.0 MB）。
 - **書体の対応**（Aleph One JP のフォント ID 22 = 元の Courier に相当）:
@@ -212,25 +232,40 @@ Aleph One JP がゲーム内で使うフォントに合わせ、ターミナル�
 
 - [x] fullerene-tauri-starter をベースに、リポジトリを §2.5 の構成（`crates/*`, `app/*`）へ移行し、`AGENTS.md` と `README.md` を更新する。
 - [x] コアクレート `crates/atque` を追加し、`crates/app-core` から参照する。
-- [ ] アプリのアイコンをスターターのものから差し替える。
-- [ ] 最新 [treellama/atque](https://codeberg.org/treellama/atque)（`ferro/`, `split.cpp`, `merge.cpp`, `MacBinaryII.cpp`, `PICTResource.cpp`, `CLUTResource.cpp`, `ResourceManager.cpp`）から WAD2 / MacBinary / リソースフォーマットの仕様を抽出し、§2.6 に従って ADR として `app/docs/content/<lang>/design/` に整理する。
+- [x] アプリのアイコンをスターターのものから差し替える。
+- [x] 最新 [treellama/atque](https://codeberg.org/treellama/atque)（`ferro/`, `split.cpp`, `merge.cpp`, `MacBinaryII.cpp`, `PICTResource.cpp`, `CLUTResource.cpp`, `ResourceManager.cpp`）から WAD2 / MacBinary / リソースフォーマットの仕様を抽出し、§2.6 に従って ADR として `app/docs/content/<lang>/design/` に整理する。
 
 ### Phase 2: コア & `cli` feature の実装（ラウンドトリップ検証）
 
-- [ ] `wad` および `macbinary` パーサー・シリアライザを実装する。
-- [ ] `term`, `str_list`, `media` の抽出・結合ロジックを実装する。
+- [x] `wad` および `macbinary` パーサー・シリアライザを実装する。
+- [x] リソースフォークのパーサー・シリアライザと、WAD からのリソースの読み取りを実装する。
+- [x] `str_list`（`STR#`）と UTF-8 テキストの変換を実装する。
+- [x] `terminal`（`term`）とテキストの変換を実装する。
+- [x] `media`（`medi`）の種類の読み取りを実装する。分割・結合ではチャンクを加工しない。
+- [x] フォルダーへの分割と、フォルダーからの結合（split / merge）をコアに実装する。
+- [x] `atque` コマンド（CLI）を実装する。
+- [x] 画像の変換を実装する。8 ビットの `PICT` は `clut` と組にして 8 ビット PNG、それ以外はフルカラー PNG で入出力する。Cinemascope の画像（枠 307、画素 614）は番号を `atque.toml` に記録し、編集後も枠を保つ。
+- [x] 結合時の画像の保存方法を選べるようにする（`--pictures legacy|embed`）。
+- [x] 元の Atque のフォルダーにある `.bmp` / `.jpg` を結合できるようにする。
+- [x] カラーテーブル（`.act`）とサウンド（`.wav`）の変換を実装する。
 - [ ] **検証マイルストーン**: 英語版『Excalibur: Morgana's Revenge (EMR 3.0)』および『Marathon Rubicon』に対し split → 無変更 merge を実行し、複数液体（Chisel ハック）やゲーム進行が完全に維持されることを確認する。
 
 ### Phase 3: 日本語エンコーディング & AI 翻訳パイプライン統合
 
-- [ ] エンコーディングクレートを選定し（ライセンスと Wasm 対応を確認）、MacJapanese / MacRoman ⇄ UTF-8 変換を実装する。
+- [x] エンコーディングクレートを選定する（`encoding_rs`）。
+- [x] MacJapanese / MacRoman ⇄ UTF-8 変換を実装する。
 - [ ] EMR 3.0 等の実データで、テキストが MacJapanese の範囲に収まり、変換できない文字が出ないことを確認する。
-- [ ] ターミナル制御タグ（`$B`, `$I`, `$C0`〜`$C7`, `#PICT` 等）の整合性検証バリデータを実装する。
+- [x] ターミナル制御タグ（`$B`, `$I`, `$C0`〜`$C7`, `#PICT` 等）の整合性検証を、結合から独立したリンター（`atque::lint`、`atque lint`、アプリの「ターミナルの検査」）として実装する。
+- [ ] （将来）中国語シナリオのために Big5 等を追加する。
+  - `TextEncoding` に値を足し、`encoding.rs` の `match` を埋める（文字の長さ、描画幅、文字化けの対応）。続けて `settings.rs` の名前、CLI と `crates/app-core` の選択肢、画面の一覧に加える。
+  - 前提（ASCII がそのままで、ほかの文字に 0x40 未満のバイトがない）は Big5 と GBK が満たす。GB18030 は 4 バイト文字に数字のバイトを含むため満たさない。
+  - Shift_JIS と Big5 は確実には見分けられないため、自動判別には含めない。シナリオ全体の MML（テキストリソース 128 番）に `<!-- Encode: Big5 -->` のようなコメントを入れて指定する。コメントなので、ゲーム本体には影響しない。読み取りは実装済みで、`TextEncoding::declared` に名前を足せばよい。
+  - 表示できるかはゲーム側次第。Aleph One 側の対応と、代わりに UTF-8 を使う案を先に検討する。
 - [ ] EMR 3.0 シナリオテキストの UTF-8 抽出と、AI 翻訳ワークフローでの実機テストを行う。
 
 ### Phase 4: `wasm` feature & Web 版 Durandal Terminal Browser
 
-- [ ] `pict.rs`（QuickDraw オペコードデコーダ）および `clut.rs` を実装する。
+- [x] `picture/pict.rs`（単一ビットマップの `PICT` と `clut` の読み書き）を実装する。
 - [ ] `wasm` feature（`src/wasm.rs`）による同期 Wasm API を公開し、`packages/atque` から npm パッケージとして提供する。
 - [ ] logue/alephone の `build_fonts.py` に源ノ等幅サブセット4書体を AlephJPTerminal へ改名する処理を追加する（name テーブルの書き換えを含む）。
 - [ ] AlephJPTerminal 4書体を WOFF2 に変換し、OFL のライセンス文と一緒に `packages/terminal-viewer/fonts/` に置く（§3.4）。
@@ -238,8 +273,8 @@ Aleph One JP がゲーム内で使うフォントに合わせ、ターミナル�
 
 ### Phase 5: Tauri デスクトップアプリ
 
-- [ ] `crates/app-core` に split / merge の Tauri コマンドを追加し、`crates/atque` のコア API を直接呼び出す。
-- [ ] `app/ui` のサンプル画面（`MainContent.vue` と `echo_message` / `process_data` コマンド）を、split / merge の画面に置き換える。
+- [x] `crates/app-core` に split / merge の Tauri コマンドを追加し、`crates/atque` のコア API を直接呼び出す。
+- [x] `app/ui` のサンプル画面（`MainContent.vue` と `echo_message` / `process_data` コマンド）を、split / merge の画面に置き換える。
 - [ ] `<marathon-terminal-viewer>` を組み込み、分割結果のプレビューを表示する。
 
 ## 5. 📚 Finalization Checklist
@@ -252,8 +287,8 @@ Aleph One JP がゲーム内で使うフォントに合わせ、ターミナル�
 ## 6. ❓ Open Questions
 
 - [x] **予約フォント名 "Source" の扱い**: 改変版として AlephJPTerminal に改名する（§3.4）。
-- [x] **Apple 拡張文字の扱い**: 日本語シナリオでは機種依存文字を使っていないため特別な対応はしない。変換できない文字はエラーとして報告する。
-- [x] **ライセンス**: 現時点では MIT。フォールバック先は暫定で GPL-2.0。ただし Atque の GPL-2.0 表記は変更漏れの可能性があるため、フォールバック時に上流の作者へ確認する（§2.6）。
+- [x] **Apple 拡張文字の扱い**: `encoding_rs` が扱う範囲で足りるため、特別な対応はしない。変換できない文字はエラーとして報告する。
+- [x] **ライセンス**: 現時点では MIT。フォールバック先は暫定で GPL-2.0。Atque は GPL-2.0-or-later と確認できたため、GPL-3.0 も選べる（§2.6）。
 - [x] **Directory Structure / 技術スタック**: fullerene-tauri-starter をベースとする（§2.5）。annealer 準拠の案は取りやめ。
 - [x] **Lint / Format ツール**: スターターに合わせて Oxlint + Oxfmt とする（以前の Rslint + Prettier 案から変更）。Rust 側は `clippy` / `rustfmt`。
 - [x] **既存の `crates/atque-rs/`**: 空ディレクトリのため、`crates/atque` に置き換える。
@@ -261,6 +296,8 @@ Aleph One JP がゲーム内で使うフォントに合わせ、ターミナル�
 - [x] **クレート分割**: コアは単一クレート `crates/atque` + feature（`cli` / `wasm`）とし、Tauri アプリのみ `crates/app-core` に分ける。関心の分離はモジュール境界と feature gate で担保する。
 - [x] **JS 版 CLI**: 作らない。代わりに Tauri デスクトップアプリ（`crates/app-core` + `app/ui`）を用意する。
 - [x] **`auto` 判別のフォールバック先**: 正は MacJapanese。UTF-8 として不正な場合は MacJapanese でデコードし、MacRoman は明示指定時のみ。UTF-8 版シナリオの規格は将来の拡張候補とし、現時点では実装しない。
+- [x] **ターミナルのラウンドトリップ**: `.term.txt` だけでは元の `term` チャンクと同じバイト列に戻らない。元のチャンクを `.sceA` に残し、テキストに変更がないターミナルは元のバイト列を使う。変更があるものだけを、テキストから作り直す。
+- [x] **`STR#` のテキスト形式**: UTF-8 テキスト（`.txt`）で書き出す。1 行に 1 文字列とし、文字列内の改行とバックスラッシュは `\r`、`\n`、`\\` と書く。元の Atque は `.bin` で書き出すため、このテキストは元の Atque では結合できない。UTF-8 にするのは書き出したテキストだけで、シナリオファイルの内部は当面 Shift_JIS のままとし、結合時に変換する。
 
 ---
 
@@ -280,3 +317,18 @@ Aleph One JP がゲーム内で使うフォントに合わせ、ターミナル�
 - 2026-12-13: ターミナルテキストのフォントに源ノ等幅（Aleph One JP のサブセット）を採用
 - 2026-12-13: ターミナル用フォントを AlephJPTerminal に改名する方針を追加
 - 2026-12-30: 技術スタックとディレクトリ構成を fullerene-tauri-starter ベースに変更（Vue 3 + Carbon の UI、Oxlint + Oxfmt）。リポジトリの移行を実施
+- 2026-12-30: ファイルフォーマットの仕様を `app/docs/content/<lang>/design/` に整理。上流が GPL-2.0-or-later であることを確認し、`encoding_rs` を採用
+- 2026-12-30: `wad` と `macbinary` を実装。日本語版の M1A1 と RubiconX の WAD 6 ファイルが、読み書き後もバイト単位で一致することを確認
+- 2026-12-30: `resource` を実装。Images ファイルは、リソースフォークと WAD（Windows 95 形式）のどちらでも同じリソースとして読める
+- 2026-12-31: `STR#` を UTF-8 テキストで書き出すことに決定。Aleph One JP 本体の UTF-8 移行に備えた検討事項を追加
+- 2026-12-31: `encoding` を実装。ターミナルの影文字・袋文字は `finf` リソースの基準スタイルによる可能性が高いことを確認
+- 2026-12-31: ターミナルの行数を、1 バイト 7 ピクセルではなくゲームのフォントの幅（半角 8、全角 12 ピクセル）で数える方針に変更
+- 2026-12-31: `str_list` を実装。変換できない `STR#` は、分割時に `.bin` のまま書き出して知らせる
+- 2026-12-31: `terminal` を実装。1 人プレイでは Aleph One が行数を計算し直し、保存値はネットワークプレイでだけ使うことを確認
+- 2026-12-31: `media` を実装。`medi` は読み取り専用とし、分割・結合では加工しない
+- 2026-12-31: `scenario`（split / merge）を実装。元の配置で表せない情報は `atque.toml` に記録する。分割と結合の後、M1A1 のマップと、M1A1・RubiconX の Images がバイト単位で一致し、RubiconX のマップは途中で切れたレベル名の 1 バイトを除いて内容が一致することを確認
+- 2026-12-31: 画像を PNG（8 ビットはインデックスカラー）で入出力する方針に決定
+- 2026-12-31: `atque` コマンドを実装。分割先は空のフォルダーに限り、結合先の上書きには `--force` を必要とする。値の名前は `atque.toml` に合わせて `shift-jis` とし、`mac-japanese` も受け付ける
+- 2026-12-31: `picture` を実装。PNG の読み書きには `png` クレート（MIT OR Apache-2.0、Pure Rust）を採用。M1A1 と RubiconX の `PICT` 329 件がすべて PNG に変換でき、元の `PICT` を使わずに作り直しても画素が一致することを確認
+- 2026-12-31: 結合時に PNG を埋め込むモードを追加。Aleph One（1.12b1、JP の `merge-upstream-2026`）は `PICT` に直接入れた PNG を読めないため、JPEG 用の QuickTime 画像（`0x8200`）に PNG を入れる。エンジンがコーデック名 `jpeg` しか受け付けず、中身の形式は SDL_image が判別することを利用している。Aleph One JP が PNG を直接読めるようになれば、より単純な形式に変えられる
+- 2026-12-31: `.act`、`.wav`、`.bmp`、`.jpg` の変換を実装。元のバイト列に戻せないカラーテーブル（ゲーム本体のものなど）は `.bin` のまま残す
