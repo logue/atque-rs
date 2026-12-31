@@ -6,12 +6,16 @@ There are no ready-made downloads yet. See the build page for your operating sys
 
 ## Split
 
+![Split](/assets/split.png)
+
 1. On the **Split** tab, choose the scenario file (`.sceA`) or images file (`.imgA`). The app suggests a folder next to it.
 2. To use another folder, choose one. It must be new or empty, so that edited files are never overwritten.
 3. For English scenarios, set **Text encoding** to Mac OS Roman.
 4. Press **Split**.
 
 ## Merge
+
+![Merge](/assets/merge.png)
 
 1. On the **Merge** tab, choose the folder, then the destination file (`.sceA` or `.imgA`). For a folder split from an images file, change the extension of the destination to `.imgA`. Keep the original scenario, and save under another name.
 2. Change **Text encoding** and **PNG pictures** if needed. By default, the settings in `atque.toml` apply.
@@ -22,6 +26,8 @@ If you merge again after more edits, the app replaces the same destination file 
 If something is wrong, the app shows the file to fix and writes no scenario. Warnings do not stop a split or merge.
 
 ## Edit Terminals
+
+![Edit Terminals](/assets/edit_terminals.png)
 
 On the **Edit terminals** tab, you can edit the terminals of a scenario file without splitting it. Everything else in the file stays the same, except for the frame of wide pictures (see below).
 
@@ -39,6 +45,8 @@ The preview uses the fonts of your computer. It comes closest to Aleph One JP if
 The text colors come from the [settings](#terminal-text-colors).
 
 ### Terminal Text Colors
+
+![settings](/assets/settings.png)
 
 Open **Settings** with the gear button at the top, and select the **Terminal text colors** for the editor and the preview. Scenario files do not change.
 
@@ -64,6 +72,10 @@ custom = ["#00ff00", "#ffffff", "#ff0000", "#009c00", "#a4adeb", "#a5a5a5", "#af
 
 If you edit this file yourself, restart the app to use the changes.
 
+![Edit Terminals (Rubicon)](/assets/edit_terminals_rubicon.png)
+
 ## Check Terminals
+
+![Check Terminals](/assets/check_terminals.png)
 
 On the **Check terminals** tab, choose a split folder and press **Check**. The app lists mistakes with their file, line and column, and changes no files. See [Command Line](./command-line.md#check-terminals) for what it finds.
