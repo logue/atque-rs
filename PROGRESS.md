@@ -19,4 +19,5 @@ Milestones and progress updates. The tasks of each phase are in `PLAN.md` §4.
 - [x] `medi` の種類の読み取り（2026-12-31。チャンクは加工しない）
 - [x] コアの split / merge（2026-12-31）
 - [x] CLI（2026-12-31）
-- [ ] 画像、カラーテーブル、サウンドの変換
+- [x] 画像と PNG の変換、PNG の埋め込み（2026-12-31）
+- [ ] カラーテーブルとサウンドの変換、`.bmp` / `.jpg` の結合

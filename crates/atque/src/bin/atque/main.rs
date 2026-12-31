@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 use atque::encoding::TextEncoding;
-use atque::scenario::{self, Warning};
+use atque::scenario::{self, MergeOptions, PictureMode, Warning};
 use clap::{Parser, Subcommand, ValueEnum};
 
 /// Splits and merges Marathon / Aleph One scenarios.
@@ -40,6 +40,10 @@ enum Command {
         /// atque.toml, or shift-jis]
         #[arg(long, value_enum)]
         target_encoding: Option<TargetEncoding>,
+        /// How to store PNG pictures [default: unchanged pictures as they were,
+        /// others by the mode in atque.toml, or legacy]
+        #[arg(long, value_enum)]
+        pictures: Option<Pictures>,
         /// Replace the scenario file if it exists
         #[arg(short, long)]
         force: bool,
@@ -92,6 +96,24 @@ impl From<TargetEncoding> for TextEncoding {
     }
 }
 
+/// Ways to store pictures.
+#[derive(Debug, Clone, Copy, ValueEnum)]
+enum Pictures {
+    /// Convert to PICT bitmaps, for every version of the game
+    Legacy,
+    /// Embed the PNG files, for Aleph One only
+    Embed,
+}
+
+impl From<Pictures> for PictureMode {
+    fn from(pictures: Pictures) -> Self {
+        match pictures {
+            Pictures::Legacy => Self::Legacy,
+            Pictures::Embed => Self::Embed,
+        }
+    }
+}
+
 fn main() -> ExitCode {
     match run(Cli::parse().command) {
         Ok(message) => {
@@ -134,6 +156,7 @@ fn run(command: Command) -> Result<String, String> {
             folder,
             scenario,
             target_encoding,
+            pictures,
             force,
         } => {
             files::check_new_file(&scenario, force)?;
@@ -141,8 +164,11 @@ fn run(command: Command) -> Result<String, String> {
             if files.is_empty() {
                 return Err(format!("{}: the folder is empty", folder.display()));
             }
-            let merged = scenario::merge(&files, target_encoding.map(Into::into))
-                .map_err(|error| error.to_string())?;
+            let options = MergeOptions {
+                encoding: target_encoding.map(Into::into),
+                pictures: pictures.map(Into::into),
+            };
+            let merged = scenario::merge(&files, options).map_err(|error| error.to_string())?;
             files::write_file(&scenario, &merged.data)?;
             show(&merged.warnings);
             let size = merged.data.len();

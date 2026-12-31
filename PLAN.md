@@ -92,9 +92,7 @@ atque-rs/
 │   │   │   ├── terminal.rs       # `term` ⇄ `.term.txt`（terminal/ に書式と行数計算）
 │   │   │   ├── tag.rs            # 4 文字のタグ（内部用）
 │   │   │   ├── encoding.rs       # Shift_JIS / MacRoman ⇄ UTF-8
-│   │   │   ├── resources/        # （予定）
-│   │   │   │   ├── pict.rs       # QuickDraw オペコードデコーダ
-│   │   │   │   └── clut.rs
+│   │   │   ├── picture.rs        # `PICT` ⇄ PNG と `clut`（picture/ に pict.rs と png.rs。内部用）
 │   │   │   ├── wasm.rs           # （予定）#[cfg(feature = "wasm")] wasm-bindgen による同期 API
 │   │   │   └── bin/
 │   │   │       └── atque/        # required-features = ["cli"]（clap）
@@ -192,9 +190,10 @@ atque-rs/
   - `STR#` の 1 文字列は最大 255 バイトのため、全角文字は Shift_JIS の 127 文字から UTF-8 では 85 文字に減る。
   - バイナリにはエンコーディングを示す情報がないため、エンジンが判別する方法が必要になる。
 
-### 3.3. PICT デコーダと全画面ターミナル再現（`resources/pict.rs`）
+### 3.3. PICT デコーダと全画面ターミナル再現（`picture/pict.rs`）
 
-- **仮想スクリーン描画**: `picFrame` のバウンディングボックスで出力画像を切り抜かず、ターミナル全体の仮想キャンバス（640×480）を確保した上で、QuickDraw オペコード（`PackBitsRect`, `DirectBitsRect` 等）の `dstRect` 座標へクリッピングなしでピクセルを展開する。
+- **分割時の変換**: 枠いっぱいの単一ビットマップだけを PNG にする。それ以外（複数の部品、描画命令、拡大縮小、JPEG など）は、PNG にすると情報が失われるため `.pct` のまま残し、警告する。
+- **仮想スクリーン描画**（ターミナルビューア用、未実装）: `picFrame` のバウンディングボックスで出力画像を切り抜かず、ターミナル全体の仮想キャンバス（640×480）を確保した上で、QuickDraw オペコード（`PackBitsRect`, `DirectBitsRect` 等）の `dstRect` 座標へクリッピングなしでピクセルを展開する。
 - **安全性の担保**: 破損した `dstRect` 座標によるパニックを防ぐため、仮想キャンバス境界での安全なバウンダリチェックを実装する。
 
 ### 3.4. ターミナルテキストのフォント（`packages/terminal-viewer`）
@@ -242,7 +241,9 @@ Aleph One JP がゲーム内で使うフォントに合わせ、ターミナル�
 - [x] `media`（`medi`）の種類の読み取りを実装する。分割・結合ではチャンクを加工しない。
 - [x] フォルダーへの分割と、フォルダーからの結合（split / merge）をコアに実装する。
 - [x] `atque` コマンド（CLI）を実装する。
-- [ ] 画像の変換を実装する。8 ビットの `PICT` は `clut` と組にして 8 ビット PNG、それ以外はフルカラー PNG で入出力する。元の Atque のフォルダーにある `.bmp` / `.jpg` も結合できるようにする。Cinemascope の画像（枠 307、画素 614）は番号を `atque.toml` に記録し、編集後も枠を保つ。
+- [x] 画像の変換を実装する。8 ビットの `PICT` は `clut` と組にして 8 ビット PNG、それ以外はフルカラー PNG で入出力する。Cinemascope の画像（枠 307、画素 614）は番号を `atque.toml` に記録し、編集後も枠を保つ。
+- [x] 結合時の画像の保存方法を選べるようにする（`--pictures legacy|embed`）。
+- [ ] 元の Atque のフォルダーにある `.bmp` / `.jpg` を結合できるようにする。
 - [ ] カラーテーブル（`.act`）とサウンド（`.wav`）の変換を実装する。それまでは無変換で書き出す。
 - [ ] **検証マイルストーン**: 英語版『Excalibur: Morgana's Revenge (EMR 3.0)』および『Marathon Rubicon』に対し split → 無変更 merge を実行し、複数液体（Chisel ハック）やゲーム進行が完全に維持されることを確認する。
 
@@ -256,7 +257,7 @@ Aleph One JP がゲーム内で使うフォントに合わせ、ターミナル�
 
 ### Phase 4: `wasm` feature & Web 版 Durandal Terminal Browser
 
-- [ ] `pict.rs`（QuickDraw オペコードデコーダ）および `clut.rs` を実装する。
+- [x] `picture/pict.rs`（単一ビットマップの `PICT` と `clut` の読み書き）を実装する。
 - [ ] `wasm` feature（`src/wasm.rs`）による同期 Wasm API を公開し、`packages/atque` から npm パッケージとして提供する。
 - [ ] logue/alephone の `build_fonts.py` に源ノ等幅サブセット4書体を AlephJPTerminal へ改名する処理を追加する（name テーブルの書き換えを含む）。
 - [ ] AlephJPTerminal 4書体を WOFF2 に変換し、OFL のライセンス文と一緒に `packages/terminal-viewer/fonts/` に置く（§3.4）。
@@ -320,3 +321,5 @@ Aleph One JP がゲーム内で使うフォントに合わせ、ターミナル�
 - 2026-12-31: `scenario`（split / merge）を実装。元の配置で表せない情報は `atque.toml` に記録する。分割と結合の後、M1A1 のマップと、M1A1・RubiconX の Images がバイト単位で一致し、RubiconX のマップは途中で切れたレベル名の 1 バイトを除いて内容が一致することを確認
 - 2026-12-31: 画像を PNG（8 ビットはインデックスカラー）で入出力する方針に決定
 - 2026-12-31: `atque` コマンドを実装。分割先は空のフォルダーに限り、結合先の上書きには `--force` を必要とする。値の名前は `atque.toml` に合わせて `shift-jis` とし、`mac-japanese` も受け付ける
+- 2026-12-31: `picture` を実装。PNG の読み書きには `png` クレート（MIT OR Apache-2.0、Pure Rust）を採用。M1A1 と RubiconX の `PICT` 329 件がすべて PNG に変換でき、元の `PICT` を使わずに作り直しても画素が一致することを確認
+- 2026-12-31: 結合時に PNG を埋め込むモードを追加。Aleph One（1.12b1、JP の `merge-upstream-2026`）は `PICT` に直接入れた PNG を読めないため、JPEG 用の QuickTime 画像（`0x8200`）に PNG を入れる。エンジンがコーデック名 `jpeg` しか受け付けず、中身の形式は SDL_image が判別することを利用している。Aleph One JP が PNG を直接読めるようになれば、より単純な形式に変えられる

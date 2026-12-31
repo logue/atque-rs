@@ -30,6 +30,28 @@ const LEVEL_NAMES_FILE: &str = "Level Select Names.txt";
 /// Folder of the resources.
 const RESOURCES_FOLDER: &str = "Resources";
 
+/// How a merge stores the pictures of `.png` files.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum PictureMode {
+    /// As bitmaps, which every version of the game can read.
+    #[default]
+    Legacy,
+    /// As the PNG files themselves, in a `PICT` that only Aleph One can read.
+    Embed,
+}
+
+/// Options of [`merge`].
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct MergeOptions {
+    /// Encoding for the text in the scenario. `None` uses the one in
+    /// `atque.toml`, or Shift_JIS without that file.
+    pub encoding: Option<TextEncoding>,
+    /// How to store pictures. `None` keeps unchanged pictures as they were, and
+    /// uses the mode in `atque.toml` for others, or [`PictureMode::Legacy`]
+    /// without it.
+    pub pictures: Option<PictureMode>,
+}
+
 /// Result of [`split`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Split {

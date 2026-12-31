@@ -18,6 +18,7 @@ crate-type = ["cdylib", "rlib"]
 crc32fast = "1.5"
 thiserror = "2.0"
 encoding_rs = "0.8.44"
+png = "0.18.1"
 clap = { version = "4.6.10", features = ["derive"], optional = true }
 
 [features]

@@ -47,16 +47,16 @@ Offsets in the data have 24 bits, so a resource fork can hold only 16 MiB.
 
 ## Resource types
 
-| Type           | Content                                                                    | File from a split      |
-| -------------- | -------------------------------------------------------------------------- | ---------------------- |
-| `PICT`         | QuickDraw picture                                                          | `.bmp`, `.jpg`, `.pct` |
-| `pict`         | Windows 95: rectangle, i16 depth (8 or 16), raw pixels; colors from `clut` | `.bmp`                 |
-| `clut`         | Color table                                                                | `.act`                 |
-| `snd `         | Sound                                                                      | `.wav`                 |
-| `TEXT`, `text` | Text; `text` in Windows 95                                                 | `.txt`                 |
-| `term`         | Marathon 1 terminal text                                                   | `.txt`                 |
-| `STR#`         | u16 count, then strings with a u8 length                                   | See the decisions      |
-| All others     | Unknown                                                                    | `.bin`                 |
+| Type           | Content                                                                    | File from a split |
+| -------------- | -------------------------------------------------------------------------- | ----------------- |
+| `PICT`         | QuickDraw picture                                                          | `.png`, `.pct`    |
+| `pict`         | Windows 95: rectangle, i16 depth (8 or 16), raw pixels; colors from `clut` | `.bmp`            |
+| `clut`         | Color table                                                                | `.act`            |
+| `snd `         | Sound                                                                      | `.wav`            |
+| `TEXT`, `text` | Text; `text` in Windows 95                                                 | `.txt`            |
+| `term`         | Marathon 1 terminal text                                                   | `.txt`            |
+| `STR#`         | u16 count, then strings with a u8 length                                   | See the decisions |
+| All others     | Unknown                                                                    | `.bin`            |
 
 ### PICT
 
@@ -108,10 +108,12 @@ The sample rate is a 16.16 fixed point number at offset 8.
 ## Decisions
 
 - Resources that have not changed keep their bytes. The attributes are not kept, because the games do not use them. The original Atque always writes `clut` in the Windows 95 layout.
-- Pictures will be written as `.png`: an 8-bit `PICT` as an indexed PNG with its own color table, and a 16-bit or 32-bit one as a full color PNG. Merging an indexed PNG gives an 8-bit `PICT` again, and a `clut` with the same number gets the same colors. The original Atque cannot merge `.png` files.
-- The PNG will also hold the original `PICT` in a private chunk that editors have to drop when they change the picture. A merge uses it only if its pixels are the same as those of the PNG, so that unchanged pictures keep their bytes.
+- Pictures are written as `.png`: an 8-bit `PICT` as an indexed PNG with its own color table, and a 16-bit or 32-bit one as a full color PNG. Merging an indexed PNG gives an 8-bit `PICT` again, and a `clut` with the same number gets the same colors. A picture that an editor saves in full color becomes a 32-bit `PICT`. Transparent pixels are an error. The original Atque cannot merge `.png` files.
+- The PNG also holds the original `PICT` in the private chunk `aqPT`, which editors have to drop when they change the picture. A merge uses it only if its pixels are the same as those of the PNG, so that unchanged pictures keep their bytes.
 - All 51 `clut` resources in the Japanese M1A1 and RubiconX have only black. The pictures still have their colors, because each 8-bit `PICT` has its own color table, and Aleph One does not use the `clut` in true color.
-- A terminal picture can be wider than the frame in its header. The Cinemascope tool, made for Trojan - Legacy, writes a frame of 307 × 266 into a picture of 614 × 266, so that it covers the whole terminal. Aleph One draws a picture at full width if its pixels are 614 wide and the frame has another width. A split must not take the frame for the size of the picture, and `atque.toml` will list the numbers of these pictures, because a PNG cannot hold the frame.
+- A terminal picture can be wider than the frame in its header. The Cinemascope tool, made for Trojan - Legacy, writes a frame of 307 × 266 into a picture of 614 × 266, so that it covers the whole terminal. Aleph One draws a picture at full width if its pixels are 614 wide and the frame has another width. A split must not take the frame for the size of the picture, and `atque.toml` lists the numbers of these pictures, as in `cinemascope = [201, 210]`, because a PNG cannot hold the frame. Adding or removing a number changes the frame.
+- A merge can also embed the PNG files. Aleph One 1.12b1 cannot read a PNG file that is the whole data of a `PICT`, so the file goes into the QuickTime image of a `PICT` (`0x8200`). The codec must be `jpeg`, because Aleph One accepts no other, but its image library then tells the format by the content. A loader made from the source code of Aleph One showed the same pixels as for the original pictures, except for a difference of one step in a 16-bit picture because of rounding.
+- A Cinemascope picture is never embedded: Aleph One would cut a QuickTime image at the frame. It becomes a bitmap instead.
 - References are found by the offset in the type entry, not by assuming that they follow each other.
 - The limit of 16 MiB is checked with the sizes included. The original Atque checks for 32 MiB, which the 24-bit offsets cannot address.
 - `STR#` is written as UTF-8 text (`.txt`) with one string per line. Line breaks and backslashes inside a string are written as `\r`, `\n` and `\\`. The original Atque writes `STR#` as an unknown type (`.bin`), so it cannot merge this text. Only the text file is UTF-8: inside the scenario, Japanese strings stay in Shift_JIS, and merging converts them back. A string can have up to 255 bytes, which is 127 full-width characters; a longer one is an error that names the line. A `STR#` that cannot be converted is written unchanged as `.bin`, and the split reports it.

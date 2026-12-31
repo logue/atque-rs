@@ -7,17 +7,17 @@ use super::level::{
     read_scripts, script_files, set_chunk, write_scripts,
 };
 use super::names::{Names, leading_number, parse_list};
-use super::resources::{Kind, from_file, kind_of_folder, text_type};
+use super::resources::{COLOR_TABLE, Kind, PICTURE, from_file, kind_of_folder, text_type};
 use super::settings::{Placement, SETTINGS_FILE, Settings};
 use super::{
-    DATA_FILE, Files, LEVEL_NAMES_FILE, Merged, RESOURCES_FOLDER, WarningKind, Warnings, at,
-    read_text,
+    DATA_FILE, Files, LEVEL_NAMES_FILE, MergeOptions, Merged, RESOURCES_FOLDER, WarningKind,
+    Warnings, at, read_text,
 };
 use crate::encoding::TextEncoding;
 use crate::macbinary::MacBinary;
 use crate::resource::{Resource, ResourceFork};
 use crate::wad::{Chunk, Level, WadFile};
-use crate::{Error, Result, Tag, terminal};
+use crate::{Error, Result, Tag, picture, terminal};
 
 /// Names of the resources in the same folder.
 pub(super) const NAMES_FILE: &str = "Resource Names.txt";
@@ -32,8 +32,7 @@ const DEFAULT_NAME: &str = "Scenario";
 /// # Arguments
 ///
 /// * `files` - All files in the folder. Hidden ones are skipped.
-/// * `encoding` - Encoding for the text in the scenario. `None` uses the one in
-///   `atque.toml`, or Shift_JIS without that file.
+/// * `options` - How to write the scenario.
 ///
 /// # Returns
 ///
@@ -42,7 +41,7 @@ const DEFAULT_NAME: &str = "Scenario";
 /// # Errors
 ///
 /// [`Error::File`] with the path of the file that cannot be merged.
-pub fn merge(files: &Files, encoding: Option<TextEncoding>) -> Result<Merged> {
+pub fn merge(files: &Files, options: MergeOptions) -> Result<Merged> {
     let settings = files.get(SETTINGS_FILE).map_or_else(
         || Ok(Settings::default()),
         |data| {
@@ -52,7 +51,8 @@ pub fn merge(files: &Files, encoding: Option<TextEncoding>) -> Result<Merged> {
             )
         },
     )?;
-    let encoding = encoding
+    let encoding = options
+        .encoding
         .or(settings.encoding)
         .unwrap_or(TextEncoding::ShiftJis);
     let mut warnings = Warnings::default();
@@ -68,7 +68,13 @@ pub fn merge(files: &Files, encoding: Option<TextEncoding>) -> Result<Merged> {
     if let Some(data) = files.get(LEVEL_NAMES_FILE) {
         at(LEVEL_NAMES_FILE, rename_levels(&mut levels, data, encoding))?;
     }
-    let resources = read_resources(&folder.resources, encoding, &mut warnings)?;
+    let resources = read_resources(
+        &folder.resources,
+        &settings,
+        options,
+        encoding,
+        &mut warnings,
+    )?;
 
     let name = settings.name.as_deref().unwrap_or(DEFAULT_NAME);
     let name = at(SETTINGS_FILE, encoding.encode(name))?;
@@ -334,10 +340,15 @@ impl AnyResource {
 
 fn read_resources(
     folders: &BTreeMap<&str, NamedFiles>,
+    settings: &Settings,
+    options: MergeOptions,
     encoding: TextEncoding,
     warnings: &mut Warnings,
 ) -> Result<Vec<AnyResource>> {
     let mut resources: Vec<AnyResource> = Vec::new();
+    let mut palettes = BTreeMap::new();
+    let cinemascope = &settings.cinemascope;
+    let mut unused = cinemascope.clone();
     for (&folder, files) in folders {
         let mut names = Names::new();
         for &(path, name, data) in files {
@@ -357,13 +368,43 @@ fn read_resources(
                 warnings.add(path, WarningKind::Ignored);
                 continue;
             };
-            let data = at(path, from_file(folder, extension, &kind, data, encoding))?;
+            let is_picture = matches!(kind, Kind::Fixed(PICTURE));
+            let data = if is_picture && extension.eq_ignore_ascii_case("png") {
+                unused.retain(|&other| other != id);
+                let picture = at(
+                    path,
+                    picture::from_png(
+                        data,
+                        cinemascope.contains(&id),
+                        options.pictures,
+                        settings.pictures.unwrap_or_default(),
+                    ),
+                )?;
+                if let Some(palette) = picture.new_palette {
+                    palettes.insert(id, palette);
+                }
+                picture.data
+            } else {
+                at(path, from_file(folder, extension, &kind, data, encoding))?
+            };
             resources.push(AnyResource {
                 kind,
                 id,
                 name: names.get(&id).cloned(),
                 data,
             });
+        }
+    }
+    if !unused.is_empty() {
+        let error = Error::Invalid("cinemascope lists a number without a .png picture");
+        return at(SETTINGS_FILE, Err(error));
+    }
+    // The color table of an edited picture must have the same colors.
+    for resource in &mut resources {
+        if let Kind::Fixed(COLOR_TABLE) = resource.kind
+            && let Some(palette) = palettes.get(&resource.id)
+        {
+            resource.data = picture::write_clut(&resource.data, palette);
         }
     }
     Ok(resources)

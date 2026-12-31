@@ -12,6 +12,7 @@ pub mod encoding;
 mod error;
 pub mod macbinary;
 pub mod media;
+mod picture;
 pub mod resource;
 pub mod scenario;
 pub mod str_list;

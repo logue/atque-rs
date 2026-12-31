@@ -14,6 +14,7 @@ use atque::encoding::TextEncoding;
 use atque::macbinary::MacBinary;
 use atque::media::liquid_types;
 use atque::resource::{Resource, ResourceFork, from_wad};
+use atque::scenario::{MergeOptions, PictureMode};
 use atque::wad::{WadFile, has_valid_checksum};
 use atque::{Error, Tag};
 use atque::{scenario, str_list, terminal};
@@ -105,6 +106,56 @@ fn real_resource_forks_survive_reading_and_writing() {
             path.display(),
             compare(&written, &container.resource_fork),
             summary(&fork.resources)
+        );
+    }
+}
+
+/// Removes the original resource from a PNG file, as an editor does.
+fn without_original(png: &[u8]) -> Vec<u8> {
+    let Some(position) = png.windows(4).position(|tag| tag == b"aqPT") else {
+        return png.to_vec();
+    };
+    let size = png[position - 4..position].try_into().unwrap();
+    let end = position + 8 + u32::from_be_bytes(size) as usize;
+    [&png[..position - 4], &png[end..]].concat()
+}
+
+#[test]
+#[ignore = "needs ATQUE_TEST_DATA"]
+fn real_pictures_survive_conversion() {
+    for path in find(&["sceA", "imgA", "appl"]) {
+        let split = scenario::split(&fs::read(&path).unwrap(), None).unwrap();
+        let mut files = split.files;
+        let mut count = 0;
+        for (_, data) in files.iter_mut().filter(|(path, _)| path.ends_with(".png")) {
+            *data = without_original(data);
+            count += 1;
+        }
+        // New resources, made from only the PNG files, give the same pixels.
+        let is_png = |path: &str| path.ends_with(".png");
+        let merged = scenario::merge(&files, MergeOptions::default());
+        let copy = scenario::split(&merged.unwrap().data, None).unwrap().files;
+        for (name, data) in files.iter().filter(|(path, _)| is_png(path)) {
+            assert!(without_original(&copy[name]) == *data, "{name}");
+        }
+        assert_eq!(copy["atque.toml"], files["atque.toml"]);
+
+        // Embedded files stay the same, and need no option the next time.
+        let embed = MergeOptions {
+            pictures: Some(PictureMode::Embed),
+            ..MergeOptions::default()
+        };
+        let embedded = scenario::merge(&files, embed).unwrap().data;
+        let copy = scenario::split(&embedded, None).unwrap().files;
+        for (name, data) in files.iter().filter(|(path, _)| is_png(path)) {
+            assert!(without_original(&copy[name]) == *data, "{name}");
+        }
+        let again = scenario::merge(&copy, MergeOptions::default()).unwrap();
+        assert!(again.data == embedded);
+        let others = files.keys().filter(|path| path.ends_with(".pct")).count();
+        println!(
+            "{}: {count} converted, {others} not converted",
+            path.display()
         );
     }
 }
@@ -272,7 +323,7 @@ fn real_scenarios_survive_split_and_merge() {
         let file = fs::read(&path).unwrap();
         let split =
             scenario::split(&file, None).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-        let merged = scenario::merge(&split.files, None)
+        let merged = scenario::merge(&split.files, MergeOptions::default())
             .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
         assert!(merged.warnings.is_empty(), "{:?}", merged.warnings);
         println!(

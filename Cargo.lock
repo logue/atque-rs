@@ -281,6 +281,7 @@ dependencies = [
  "clap",
  "crc32fast",
  "encoding_rs",
+ "png",
  "thiserror 2.0.24",
 ]
 

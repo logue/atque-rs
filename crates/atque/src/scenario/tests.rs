@@ -157,7 +157,7 @@ fn edit(files: &mut Files, path: &str, from: &str, to: &str) {
 
 /// Merges files that must have a mistake, and returns where it is.
 fn mistake(files: &Files) -> (String, Error) {
-    match merge(files, None) {
+    match merge(files, MergeOptions::default()) {
         Err(Error::File { path, source }) => (path, *source),
         other => panic!("{other:?}"),
     }
@@ -167,7 +167,7 @@ fn mistake(files: &Files) -> (String, Error) {
 fn unchanged_scenarios_are_identical() {
     for scenario in [mac_scenario(), windows_scenario()] {
         let split = split(&scenario, None).unwrap();
-        let merged = merge(&split.files, None).unwrap();
+        let merged = merge(&split.files, MergeOptions::default()).unwrap();
         assert!(merged.warnings.is_empty(), "{:?}", merged.warnings);
         assert!(merged.data == scenario);
     }
@@ -216,9 +216,60 @@ fn files_have_the_layout_of_atque() {
     let warnings: Vec<_> = split.warnings.iter().map(ToString::to_string).collect();
     assert_eq!(
         warnings,
-        ["Resources/53545223/00129.bin: kept as it is, because \
-          the byte at offset 3 is not valid Shift_JIS"]
+        [
+            "Resources/PICT/01600.pct: kept as it is, because \
+             picture data is outside the file",
+            "Resources/53545223/00129.bin: kept as it is, because \
+             the byte at offset 3 is not valid Shift_JIS"
+        ]
     );
+}
+
+/// Makes an indexed PNG file with one color.
+fn png_file(width: u32, color: [u8; 3]) -> Vec<u8> {
+    let mut file = Vec::new();
+    let mut encoder = png::Encoder::new(&mut file, width, 2);
+    encoder.set_color(png::ColorType::Indexed);
+    encoder.set_palette(color.to_vec());
+    let mut writer = encoder.write_header().unwrap();
+    writer
+        .write_image_data(&vec![0; 2 * width as usize])
+        .unwrap();
+    writer.finish().unwrap();
+    file
+}
+
+#[test]
+fn edited_pictures_change_their_color_table() {
+    let mut files = split(&windows_scenario(), None).unwrap().files;
+    files.remove("Resources/PICT/01600.pct").unwrap();
+    let path = "Resources/PICT/01600.png";
+    files.insert(path.to_owned(), png_file(614, [1, 2, 3]));
+    edit(
+        &mut files,
+        "atque.toml",
+        "resources",
+        "cinemascope = [1600]\nresources",
+    );
+    let scenario = merge(&files, MergeOptions::default()).unwrap().data;
+    let wad = WadFile::parse(&scenario).unwrap();
+    let entry = &wad.levels[2];
+    let table = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 2, 2, 3, 3];
+    assert_eq!(entry.chunk(Tag(*b"clut")).unwrap(), table);
+    assert_eq!(entry.chunk(Tag(*b"PICT")).unwrap()[8..10], [1, 51]);
+
+    // Now it is unchanged, so its color table is not touched.
+    let mut files = split(&scenario, None).unwrap().files;
+    assert!(text(&files, "atque.toml").contains("cinemascope = [1600]\n"));
+    assert!(merge(&files, MergeOptions::default()).unwrap().data == scenario);
+    files.insert("Resources/636c7574/01600.bin".to_owned(), vec![5]);
+    let merged = WadFile::parse(&merge(&files, MergeOptions::default()).unwrap().data).unwrap();
+    assert_eq!(merged.levels[2].chunk(Tag(*b"clut")), Some(&[5][..]));
+
+    files.insert(path.to_owned(), png_file(300, [1, 2, 3]));
+    assert_eq!(mistake(&files).0, path);
+    files.remove(path);
+    assert_eq!(mistake(&files).0, "atque.toml");
 }
 
 #[test]
@@ -227,7 +278,7 @@ fn edits_change_only_their_part() {
     edit(&mut files, "00 始まり/Start.term.txt", "接続中", "接続完了");
     edit(&mut files, "00 始まり/A.lua", "2", "3");
     edit(&mut files, "Level Select Names.txt", "始まり", "終わり");
-    let merged = WadFile::parse(&merge(&files, None).unwrap().data).unwrap();
+    let merged = WadFile::parse(&merge(&files, MergeOptions::default()).unwrap().data).unwrap();
     let mut expected = WadFile::parse(&windows_scenario()).unwrap();
 
     let (level, original) = (&merged.levels[0], &mut expected.levels[0]);
@@ -259,7 +310,7 @@ fn folders_of_the_original_atque_are_merged() {
         files.insert(path.to_owned(), file.to_bytes().unwrap());
     }
     files.insert("00 始まり/.DS_Store".to_owned(), vec![]);
-    let merged = merge(&files, None).unwrap();
+    let merged = merge(&files, MergeOptions::default()).unwrap();
     assert!(merged.warnings.is_empty());
 
     let copy = split(&merged.data, None).unwrap().files;
@@ -281,10 +332,13 @@ fn other_data_forks_are_kept() {
         .to_bytes()
         .unwrap();
         let split = split(&file, None).unwrap();
-        assert!(merge(&split.files, None).unwrap().data == file);
+        assert!(merge(&split.files, MergeOptions::default()).unwrap().data == file);
     }
     let bare = split(b"anything", None).unwrap();
-    assert_eq!(merge(&bare.files, None).unwrap().data, b"anything");
+    assert_eq!(
+        merge(&bare.files, MergeOptions::default()).unwrap().data,
+        b"anything"
+    );
 }
 
 #[test]
@@ -293,7 +347,7 @@ fn missing_text_files_are_reported() {
     let mut files = split(&scenario, None).unwrap().files;
     files.retain(|path, _| !path.ends_with(".term.txt") && !path.ends_with(".mml"));
     files.insert("notes.md".to_owned(), vec![]);
-    let merged = merge(&files, None).unwrap();
+    let merged = merge(&files, MergeOptions::default()).unwrap();
     assert!(merged.data == scenario);
     let warnings: Vec<_> = merged
         .warnings
@@ -369,7 +423,7 @@ fn mac_roman_must_be_given() {
         "0 “A”\n"
     );
     assert!(text_of_level(&split).contains("“Hi”"));
-    assert!(merge(&split.files, None).unwrap().data == scenario);
+    assert!(merge(&split.files, MergeOptions::default()).unwrap().data == scenario);
 }
 
 fn text_of_level(split: &Split) -> &str {
@@ -385,7 +439,7 @@ fn damaged_scenarios_do_not_panic() {
             let mut damaged = scenario.clone();
             damaged[index] = value;
             if let Ok(split) = split(&damaged, None) {
-                let _ = merge(&split.files, None);
+                let _ = merge(&split.files, MergeOptions::default());
             }
         }
         let _ = split(&scenario[..index], None);

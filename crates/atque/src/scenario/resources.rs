@@ -2,18 +2,20 @@
 //!
 //! | Folder     | File   | Content                                        |
 //! | ---------- | ------ | ---------------------------------------------- |
-//! | `PICT`     | `.pct` | Picture after 512 zero bytes                   |
+//! | `PICT`     | `.png` | Picture                                        |
+//! | `PICT`     | `.pct` | Other pictures, after 512 zero bytes           |
 //! | `TEXT`     | `.txt` | Text, `text` in a WAD                          |
 //! | `term`     | `.txt` | Marathon 1 terminal                            |
 //! | hexadecimal| `.txt` | `STR#` as a list, others as text               |
 //! | hexadecimal| `.bin` | Unchanged data of any type                     |
 
 use super::settings::Placement;
-use super::to_editable;
+use super::{PictureMode, to_editable};
 use crate::encoding::TextEncoding;
-use crate::{Error, Result, Tag, str_list};
+use crate::{Error, Result, Tag, picture, str_list};
 
 pub(super) const PICTURE: Tag = Tag(*b"PICT");
+pub(super) const COLOR_TABLE: Tag = Tag(*b"clut");
 pub(super) const TEXT: Tag = Tag(*b"TEXT");
 /// Text in the WAD of the Windows 95 version.
 pub(super) const WAD_TEXT: Tag = Tag(*b"text");
@@ -28,8 +30,12 @@ pub(super) struct ResourceFile {
     pub folder: String,
     pub extension: &'static str,
     pub data: Vec<u8>,
-    /// Why text was not converted.
+    /// Why text or a picture was not converted.
     pub error: Option<Error>,
+    /// The picture has twice the width of its frame.
+    pub cinemascope: bool,
+    /// How the resource holds the picture.
+    pub picture_mode: PictureMode,
 }
 
 /// Returns the name of the type of text for a placement.
@@ -49,11 +55,24 @@ pub(super) fn to_file(
 ) -> ResourceFile {
     let hexadecimal = format!("{:08x}", u32::from_be_bytes(kind.0));
     if kind == PICTURE {
-        return ResourceFile {
-            folder: "PICT".to_owned(),
-            extension: "pct",
-            data: [&[0; PICTURE_HEADER_SIZE], data].concat(),
-            error: None,
+        let folder = "PICT".to_owned();
+        return match picture::to_png(data) {
+            Ok(file) => ResourceFile {
+                folder,
+                extension: "png",
+                data: file.data,
+                error: None,
+                cinemascope: file.cinemascope,
+                picture_mode: file.mode,
+            },
+            Err(error) => ResourceFile {
+                folder,
+                extension: "pct",
+                data: [&[0; PICTURE_HEADER_SIZE], data].concat(),
+                error: Some(error),
+                cinemascope: false,
+                picture_mode: PictureMode::Legacy,
+            },
         };
     }
     let (folder, text) = if kind == Tag::TERMINAL {
@@ -82,6 +101,8 @@ pub(super) fn to_file(
             extension: "bin",
             data: data.to_vec(),
             error: None,
+            cinemascope: false,
+            picture_mode: PictureMode::Legacy,
         };
     };
     match text {
@@ -90,12 +111,16 @@ pub(super) fn to_file(
             extension: "txt",
             data: text.into_bytes(),
             error: None,
+            cinemascope: false,
+            picture_mode: PictureMode::Legacy,
         },
         Err(error) => ResourceFile {
             folder: hexadecimal,
             extension: "bin",
             data: data.to_vec(),
             error: Some(error),
+            cinemascope: false,
+            picture_mode: PictureMode::Legacy,
         },
     }
 }
@@ -112,7 +137,7 @@ pub(super) enum Kind {
 pub(super) fn kind_of_folder(folder: &str) -> Option<Kind> {
     Some(match folder {
         "PICT" => Kind::Fixed(PICTURE),
-        "CLUT" => Kind::Fixed(Tag(*b"clut")),
+        "CLUT" => Kind::Fixed(COLOR_TABLE),
         "snd" => Kind::Fixed(Tag(*b"snd ")),
         "term" => Kind::Fixed(Tag::TERMINAL),
         "TEXT" => Kind::Text,

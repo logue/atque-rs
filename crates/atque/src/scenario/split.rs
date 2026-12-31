@@ -9,7 +9,9 @@ use super::level::{
 use super::names::{decode_for_file, sanitize, without_cut_character};
 use super::resources::{TEXT, WAD_TEXT, to_file};
 use super::settings::{Placement, SETTINGS_FILE, Settings};
-use super::{DATA_FILE, Files, LEVEL_NAMES_FILE, RESOURCES_FOLDER, Split, WarningKind, Warnings};
+use super::{
+    DATA_FILE, Files, LEVEL_NAMES_FILE, PictureMode, RESOURCES_FOLDER, Split, WarningKind, Warnings,
+};
 use crate::encoding::TextEncoding;
 use crate::macbinary::MacBinary;
 use crate::resource::{Resource, ResourceFork, from_wad};
@@ -49,6 +51,8 @@ pub fn split(file: &[u8], encoding: Option<TextEncoding>) -> Result<Split> {
         warnings: Warnings::default(),
         encoding,
         level_names: String::new(),
+        cinemascope: Vec::new(),
+        has_embedded: false,
     };
     for level in levels {
         if let Some(map_info) = level.chunk(Tag::MAP_INFO) {
@@ -74,6 +78,7 @@ pub fn split(file: &[u8], encoding: Option<TextEncoding>) -> Result<Split> {
     let settings = Settings {
         encoding: Some(encoding),
         resources: Some(placement),
+        pictures: splitter.has_embedded.then_some(PictureMode::Embed),
         name: match (&wad, &container) {
             (Some(wad), _) => encoding
                 .decode(super::level::until_nul(&wad.file_name))
@@ -84,6 +89,7 @@ pub fn split(file: &[u8], encoding: Option<TextEncoding>) -> Result<Split> {
         .filter(|name| !name.contains(['\r', '\n'])),
         file_type: container.as_ref().and_then(|file| mac_code(file.file_type)),
         creator: container.as_ref().and_then(|file| mac_code(file.creator)),
+        cinemascope: std::mem::take(&mut splitter.cinemascope),
     };
     splitter.add(SETTINGS_FILE.to_owned(), settings.to_text().into_bytes())?;
 
@@ -136,6 +142,10 @@ struct Splitter {
     encoding: TextEncoding,
     /// Content of the file with the names in the level selection.
     level_names: String,
+    /// Numbers of the pictures with twice the width of their frame.
+    cinemascope: Vec<i16>,
+    /// Whether a picture is an embedded PNG file.
+    has_embedded: bool,
 }
 
 impl Splitter {
@@ -246,6 +256,10 @@ impl Splitter {
             let path = format!("{folder}/{:05}.{}", resource.id, file.extension);
             if let Some(error) = file.error {
                 self.warnings.add(&path, WarningKind::NotConverted(error));
+            }
+            self.has_embedded |= file.picture_mode == PictureMode::Embed;
+            if file.cinemascope {
+                self.cinemascope.push(resource.id);
             }
             if let Some(name) = &resource.name {
                 match super::to_editable(name, self.encoding) {
