@@ -13,12 +13,18 @@ import MainContent from '../MainContent.vue';
 import MergePanel from '../MergePanel.vue';
 import SplitPanel from '../SplitPanel.vue';
 
-import type { Finding, Preview } from '@/composables/useAppCommands';
+import type { Finding, Notice, Preview } from '@/composables/useAppCommands';
 
 /** Calls of the split and merge commands during a test. */
 let calls: [string, unknown][] = [];
 /** Answers of the dialogs, by command. */
 let answers: Record<string, string | null> = {};
+/** Warnings of the split command. */
+const warnings: Notice[] = [
+  { level: 1, levelName: 'First', file: 'First.term.txt', message: 'kept' },
+  { level: null, levelName: null, file: 'Resources/PICT/1.pct', message: 'kept, too' },
+  { level: 2, levelName: 'Second', file: null, message: 'lost' }
+];
 /** Findings of the lint command. */
 let findings: Finding[] = [];
 /** Answer of the preview command. */
@@ -75,7 +81,7 @@ beforeEach(() => {
     calls.push([command, args]);
     // Tauri rejects with the plain string of the command.
     if (failure) return Promise.reject(failure);
-    if (command === 'split_scenario') return { count: 3, warnings: ['a: ignored'] };
+    if (command === 'split_scenario') return { count: 3, warnings };
     if (command === 'load_terminal_colors') {
       const marathon = ['#0f0', '#fff'];
       return { scheme: 'marathon', custom: [], marathon, rubicon: [], error: null };
@@ -134,8 +140,15 @@ describe('SplitPanel', () => {
       ]
     ]);
     expect(notice(panel).title).toBe('Wrote 3 files');
-    expect(panel.text()).toContain('1 warning');
-    expect(panel.text()).toContain('a: ignored');
+    expect(panel.text()).toContain('3 warnings');
+    const rows = panel.findAll('cds-structured-list-row');
+    expect(
+      rows.map(row => row.findAll('cds-structured-list-cell').map(cell => cell.text()))
+    ).toEqual([
+      ['1', 'First', 'First.term.txt', 'kept'],
+      ['–', '–', 'Resources/PICT/1.pct', 'kept, too'],
+      ['2', 'Second', '–', 'lost']
+    ]);
     expect(useGlobalStore().loading).toBe(false);
   });
 

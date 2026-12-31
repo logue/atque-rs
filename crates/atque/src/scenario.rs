@@ -200,6 +200,43 @@ pub struct Warning {
     pub kind: WarningKind,
 }
 
+impl Warning {
+    /// Returns the level and the file that the warning is about.
+    #[must_use]
+    pub fn place(&self) -> Place<'_> {
+        let (folder, file) = match self.path.split_once('/') {
+            Some((folder, file)) => (folder, Some(file)),
+            // Only files are ignored, so that this is none of a level.
+            None if self.kind == WarningKind::Ignored => ("", None),
+            None => (self.path.as_str(), None),
+        };
+        match names::leading_number(folder) {
+            Some((level, name)) => Place {
+                level: Some(level),
+                level_name: Some(name.trim_start()).filter(|name| !name.is_empty()),
+                file,
+            },
+            None => Place {
+                level: None,
+                level_name: None,
+                file: Some(&self.path),
+            },
+        }
+    }
+}
+
+/// The part of a scenario folder that a [`Warning`] is about.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Place<'a> {
+    /// Number of the level, or `None` for a file of the whole scenario.
+    pub level: Option<i16>,
+    /// Name of the level as in the name of its folder, if it has one.
+    pub level_name: Option<&'a str>,
+    /// Path of the file in the folder of the level, or in the scenario folder
+    /// without a level. `None` for the level as a whole.
+    pub file: Option<&'a str>,
+}
+
 /// Kinds of [`Warning`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
@@ -230,8 +267,13 @@ pub enum WarningKind {
 
 impl fmt::Display for Warning {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}: ", self.path)?;
-        match &self.kind {
+        write!(f, "{}: {}", self.path, self.kind)
+    }
+}
+
+impl fmt::Display for WarningKind {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
             WarningKind::NotConverted(error) => write!(f, "kept as it is, because {error}"),
             WarningKind::IncompleteTerminals(numbers) => {
                 let numbers: Vec<_> = numbers.iter().map(ToString::to_string).collect();

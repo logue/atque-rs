@@ -91,13 +91,28 @@ impl From<Locale> for Language {
     }
 }
 
+/// A note about data that needs attention.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Notice {
+    /// Number of the level, or `None` for the whole scenario
+    level: Option<i16>,
+    /// Name of the level
+    level_name: Option<String>,
+    /// Path in the folder of the level, or in the scenario folder without one;
+    /// `None` for the level as a whole
+    file: Option<String>,
+    /// What the user should know
+    message: String,
+}
+
 /// What a split wrote.
 #[derive(Debug, Serialize)]
 pub struct SplitReport {
     /// Number of files
     count: usize,
-    /// Messages about data that needs attention
-    warnings: Vec<String>,
+    /// Notes about data that needs attention
+    warnings: Vec<Notice>,
 }
 
 /// What a merge wrote.
@@ -105,8 +120,8 @@ pub struct SplitReport {
 pub struct MergeReport {
     /// Size of the scenario file in bytes
     size: usize,
-    /// Messages about data that needs attention
-    warnings: Vec<String>,
+    /// Notes about data that needs attention
+    warnings: Vec<Notice>,
 }
 
 /// A place in a terminal text file that needs attention.
@@ -578,7 +593,7 @@ fn split(
     files::write_folder(folder, &split.files).map_err(message)?;
     Ok(SplitReport {
         count: split.files.len(),
-        warnings: messages(&split.warnings, language),
+        warnings: notices(&split.warnings, language),
     })
 }
 
@@ -601,7 +616,7 @@ fn merge(
     files::write_file(path, &merged.data).map_err(message)?;
     Ok(MergeReport {
         size: merged.data.len(),
-        warnings: messages(&merged.warnings, language),
+        warnings: notices(&merged.warnings, language),
     })
 }
 
@@ -743,11 +758,19 @@ fn save(
     Ok(data.len())
 }
 
-/// Turns warnings into messages for the user.
-fn messages(warnings: &[Warning], language: Language) -> Vec<String> {
+/// Turns warnings into those for the frontend.
+fn notices(warnings: &[Warning], language: Language) -> Vec<Notice> {
     warnings
         .iter()
-        .map(|warning| warning.message(language))
+        .map(|warning| {
+            let place = warning.place();
+            Notice {
+                level: place.level,
+                level_name: place.level_name.map(str::to_owned),
+                file: place.file.map(str::to_owned),
+                message: warning.kind.message(language),
+            }
+        })
         .collect()
 }
 
