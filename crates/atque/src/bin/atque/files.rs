@@ -1,5 +1,7 @@
 //! Reads and writes scenario files and folders.
 //!
+//! The desktop app (`crates/app-core`) uses this file, too.
+//!
 //! Errors are messages for the user, with the path.
 
 use std::fs;

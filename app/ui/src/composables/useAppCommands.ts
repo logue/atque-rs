@@ -1,5 +1,27 @@
 import { invoke } from '@tauri-apps/api/core';
 
+/** Text encoding of a scenario. */
+export type Encoding = 'shift-jis' | 'mac-roman' | 'utf-8';
+
+/** How to store pictures in a scenario. */
+export type PictureMode = 'legacy' | 'embed';
+
+/** What a split wrote. */
+export interface SplitReport {
+  /** Number of files. */
+  count: number;
+  /** Messages about data that needs attention. */
+  warnings: string[];
+}
+
+/** What a merge wrote. */
+export interface MergeReport {
+  /** Size of the scenario file in bytes. */
+  size: number;
+  /** Messages about data that needs attention. */
+  warnings: string[];
+}
+
 /**
  * Provides typed wrappers around Tauri application commands.
  *
@@ -7,13 +29,39 @@ import { invoke } from '@tauri-apps/api/core';
  */
 export function useAppCommands() {
   /**
-   * Sends a message to the backend echo command.
+   * Splits a scenario file into a folder of editable files.
    *
-   * @param message Message text to echo.
-   * @returns Echoed message returned from the backend.
+   * @param scenario Path of the scenario file.
+   * @param folder Path of the folder to write, which must be new or empty.
+   * @param encoding Encoding of the text in the scenario, or null to detect it.
+   * @returns What was written.
+   * @throws The message of the backend, as a string.
    */
-  const echoMessage = async (message: string): Promise<string> => {
-    return await invoke<string>('echo_message', { message });
+  const splitScenario = async (
+    scenario: string,
+    folder: string,
+    encoding: Encoding | null
+  ): Promise<SplitReport> => {
+    return await invoke<SplitReport>('split_scenario', { scenario, folder, encoding });
+  };
+
+  /**
+   * Merges a folder into a scenario file. An existing file is replaced.
+   *
+   * @param folder Path of a folder made by a split.
+   * @param scenario Path of the scenario file to write.
+   * @param encoding Encoding for the text, or null for the one of the folder.
+   * @param pictures How to store pictures, or null for the way of the folder.
+   * @returns What was written.
+   * @throws The message of the backend, as a string.
+   */
+  const mergeScenario = async (
+    folder: string,
+    scenario: string,
+    encoding: Encoding | null,
+    pictures: PictureMode | null
+  ): Promise<MergeReport> => {
+    return await invoke<MergeReport>('merge_scenario', { folder, scenario, encoding, pictures });
   };
 
   /**
@@ -26,7 +74,8 @@ export function useAppCommands() {
   };
 
   return {
-    echoMessage,
-    getAppVersion
+    getAppVersion,
+    mergeScenario,
+    splitScenario
   };
 }

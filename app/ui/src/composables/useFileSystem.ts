@@ -26,7 +26,7 @@ export function useFileSystem() {
   /**
    * Opens a folder selection dialog.
    *
-   * @returns Selected directory path(s), or null when canceled.
+   * @returns Selected directory path, or null when canceled.
    */
   const selectFolder = async () => {
     return await open({

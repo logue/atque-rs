@@ -11,6 +11,11 @@
   },
   {
     "type": "file",
+    "name": "desktop-app",
+    "label": "Desktop App"
+  },
+  {
+    "type": "file",
     "name": "developer-setup",
     "label": "Developer Setup"
   },

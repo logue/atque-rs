@@ -3,6 +3,7 @@
 Atque-rs splits and merges Marathon / Aleph One scenarios. It is a Rust port of [Atque](https://codeberg.org/treellama/atque), built with Tauri v2, Vue 3, Carbon and Rstack.
 
 - [Command Line](./command-line.md)
+- [Desktop App](./desktop-app.md)
 - [Developer Setup](./developer-setup.md)
 - [Architecture](./architecture.mdx)
 - [Design: Split Folder Layout](./design/folder-layout.md)

@@ -266,8 +266,8 @@ Aleph One JP がゲーム内で使うフォントに合わせ、ターミナル�
 
 ### Phase 5: Tauri デスクトップアプリ
 
-- [ ] `crates/app-core` に split / merge の Tauri コマンドを追加し、`crates/atque` のコア API を直接呼び出す。
-- [ ] `app/ui` のサンプル画面（`MainContent.vue` と `echo_message` / `process_data` コマンド）を、split / merge の画面に置き換える。
+- [x] `crates/app-core` に split / merge の Tauri コマンドを追加し、`crates/atque` のコア API を直接呼び出す。
+- [x] `app/ui` のサンプル画面（`MainContent.vue` と `echo_message` / `process_data` コマンド）を、split / merge の画面に置き換える。
 - [ ] `<marathon-terminal-viewer>` を組み込み、分割結果のプレビューを表示する。
 
 ## 5. 📚 Finalization Checklist

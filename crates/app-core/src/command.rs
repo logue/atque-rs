@@ -2,26 +2,74 @@
 //!
 //! This module contains all Tauri commands that can be invoked from the frontend.
 
+use std::path::{Path, PathBuf};
+
+use atque::encoding::TextEncoding;
+use atque::scenario::{self, MergeOptions, PictureMode, Warning};
+use atque_desktop_lib::{LogLevel, send_log_with_handle};
+use serde::{Deserialize, Serialize};
 use tauri::AppHandle;
-use atque_desktop_lib::{send_log_with_handle, LogLevel};
 
-/// Example command: Echo back the input message
-///
-/// # Arguments
-/// * `message` - The message to echo
-/// * `app` - Tauri application handle
-///
-/// # Returns
-/// * `Ok(String)` - The echoed message
-/// * `Err(String)` - Error message if something goes wrong
-#[tauri::command]
-pub async fn echo_message(message: String, app: AppHandle) -> Result<String, String> {
-    send_log_with_handle(&app, LogLevel::Info, &format!("Received message: {}", message));
+use crate::files;
 
-    let result = format!("Echo: {}", message);
-    send_log_with_handle(&app, LogLevel::Info, "Message echoed successfully");
+/// Text encodings that the frontend can choose.
+#[derive(Debug, Clone, Copy, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Encoding {
+    /// Japanese scenarios
+    ShiftJis,
+    /// English and other Western scenarios
+    MacRoman,
+    /// Scenarios with UTF-8 text
+    #[serde(rename = "utf-8")]
+    Utf8,
+}
 
-    Ok(result)
+impl From<Encoding> for TextEncoding {
+    fn from(encoding: Encoding) -> Self {
+        match encoding {
+            Encoding::ShiftJis => Self::ShiftJis,
+            Encoding::MacRoman => Self::MacRoman,
+            Encoding::Utf8 => Self::Utf8,
+        }
+    }
+}
+
+/// Ways to store pictures that the frontend can choose.
+#[derive(Debug, Clone, Copy, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Pictures {
+    /// Convert to PICT bitmaps, for every version of the game
+    Legacy,
+    /// Embed the PNG files, for Aleph One only
+    Embed,
+}
+
+impl From<Pictures> for PictureMode {
+    fn from(pictures: Pictures) -> Self {
+        match pictures {
+            Pictures::Legacy => Self::Legacy,
+            Pictures::Embed => Self::Embed,
+        }
+    }
+}
+
+/// What a split wrote.
+#[derive(Debug, Serialize)]
+pub struct SplitReport {
+    /// Number of files
+    count: usize,
+    /// Messages about data that needs attention
+    warnings: Vec<String>,
+}
+
+/// What a merge wrote.
+#[derive(Debug, Serialize)]
+pub struct MergeReport {
+    /// Size of the scenario file in bytes
+    size: usize,
+    /// Messages about data that needs attention
+    warnings: Vec<String>,
 }
 
 /// Get the application version
@@ -33,31 +81,190 @@ pub async fn get_app_version() -> Result<String, String> {
     Ok(env!("CARGO_PKG_VERSION").to_string())
 }
 
-/// Example command: Process some data
+/// Splits a scenario file into a folder of editable files.
 ///
 /// # Arguments
-/// * `data` - Input data to process
-/// * `options` - Processing options (example)
+/// * `scenario` - Path of the scenario file
+/// * `folder` - Path of the folder to write, which must be new or empty
+/// * `encoding` - Encoding of the text in the scenario, or `None` to detect it
 /// * `app` - Tauri application handle
 ///
-/// # Returns
-/// * `Ok(String)` - Processed result
-/// * `Err(String)` - Error message
+/// # Errors
+/// The message to show, with the path of the file at fault.
 #[tauri::command]
-pub async fn process_data(
-    data: String,
-    options: Option<serde_json::Value>,
+pub async fn split_scenario(
+    scenario: PathBuf,
+    folder: PathBuf,
+    encoding: Option<Encoding>,
     app: AppHandle,
-) -> Result<String, String> {
-    send_log_with_handle(&app, LogLevel::Info, "Processing data...");
+) -> Result<SplitReport, String> {
+    run(app, "Split", move || split(&scenario, &folder, encoding)).await
+}
 
-    // Example processing logic
-    let result = if let Some(opts) = options {
-        format!("Processed '{}' with options: {}", data, opts)
-    } else {
-        format!("Processed '{}' with default options", data)
+/// Merges a folder into a scenario file.
+///
+/// An existing file is replaced: the save dialog has already asked about it.
+///
+/// # Arguments
+/// * `folder` - Path of a folder made by a split
+/// * `scenario` - Path of the scenario file to write
+/// * `encoding` - Encoding for the text, or `None` for the one of the folder
+/// * `pictures` - How to store pictures, or `None` for the way of the folder
+/// * `app` - Tauri application handle
+///
+/// # Errors
+/// The message to show, with the path of the file at fault.
+#[tauri::command]
+pub async fn merge_scenario(
+    folder: PathBuf,
+    scenario: PathBuf,
+    encoding: Option<Encoding>,
+    pictures: Option<Pictures>,
+    app: AppHandle,
+) -> Result<MergeReport, String> {
+    run(app, "Merge", move || {
+        merge(&folder, &scenario, encoding, pictures)
+    })
+    .await
+}
+
+/// Runs slow work on a thread where it blocks nothing else, and logs its end.
+async fn run<T: Send + 'static>(
+    app: AppHandle,
+    name: &str,
+    work: impl FnOnce() -> Result<T, String> + Send + 'static,
+) -> Result<T, String> {
+    let result = tauri::async_runtime::spawn_blocking(work)
+        .await
+        .unwrap_or_else(|error| Err(error.to_string()));
+    match &result {
+        Ok(_) => send_log_with_handle(&app, LogLevel::Info, &format!("{name} finished")),
+        Err(error) => {
+            send_log_with_handle(&app, LogLevel::Error, &format!("{name} failed: {error}"));
+        }
+    }
+    result
+}
+
+/// Does the work of [`split_scenario`].
+fn split(path: &Path, folder: &Path, encoding: Option<Encoding>) -> Result<SplitReport, String> {
+    files::check_new_folder(folder)?;
+    let data = files::read(path)?;
+    let split = scenario::split(&data, encoding.map(Into::into))
+        .map_err(|error| format!("{}: {error}", path.display()))?;
+    files::write_folder(folder, &split.files)?;
+    Ok(SplitReport {
+        count: split.files.len(),
+        warnings: messages(&split.warnings),
+    })
+}
+
+/// Does the work of [`merge_scenario`].
+fn merge(
+    folder: &Path,
+    path: &Path,
+    encoding: Option<Encoding>,
+    pictures: Option<Pictures>,
+) -> Result<MergeReport, String> {
+    files::check_new_file(path, true)?;
+    let files = files::read_folder(folder)?;
+    if files.is_empty() {
+        return Err(format!("{}: the folder is empty", folder.display()));
+    }
+    let options = MergeOptions {
+        encoding: encoding.map(Into::into),
+        pictures: pictures.map(Into::into),
     };
+    let merged = scenario::merge(&files, options).map_err(|error| error.to_string())?;
+    files::write_file(path, &merged.data)?;
+    Ok(MergeReport {
+        size: merged.data.len(),
+        warnings: messages(&merged.warnings),
+    })
+}
 
-    send_log_with_handle(&app, LogLevel::Info, "Processing complete");
-    Ok(result)
+/// Turns warnings into messages for the user.
+fn messages(warnings: &[Warning]) -> Vec<String> {
+    warnings.iter().map(ToString::to_string).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+
+    use atque::Tag;
+    use atque::wad::{Chunk, Level, WadFile};
+
+    use super::*;
+
+    /// Makes an empty folder for a test.
+    fn folder(name: &str) -> PathBuf {
+        let path = std::env::temp_dir().join(format!("atque-{name}-{}", std::process::id()));
+        fs::create_dir_all(&path).unwrap();
+        path
+    }
+
+    /// Makes a scenario with one level.
+    fn scenario() -> Vec<u8> {
+        let mut map_info = vec![0; 88];
+        map_info[18..23].copy_from_slice(b"Level");
+        let mut directory_data = vec![0; 74];
+        directory_data[8..13].copy_from_slice(b"Level");
+        WadFile {
+            version: 4,
+            data_version: 1,
+            file_name: [0; 64],
+            parent_checksum: 0,
+            levels: vec![Level {
+                index: 0,
+                directory_data,
+                chunks: vec![
+                    Chunk::new(Tag(*b"PNTS"), vec![1, 2]),
+                    Chunk::new(Tag(*b"Minf"), map_info),
+                ],
+            }],
+        }
+        .to_bytes()
+        .unwrap()
+    }
+
+    #[test]
+    fn unchanged_scenario_comes_back() {
+        let dir = folder("unchanged");
+        let (old, out, new) = (dir.join("a.sceA"), dir.join("out"), dir.join("b.sceA"));
+        fs::write(&old, scenario()).unwrap();
+        fs::write(&new, "replaced").unwrap();
+
+        assert!(split(&old, &out, None).unwrap().count > 0);
+        let report = merge(&out, &new, None, None).unwrap();
+        let data = fs::read(&new).unwrap();
+        assert_eq!(report.size, data.len());
+        assert!(data == scenario());
+
+        // The files of the first split may have been edited.
+        assert!(split(&old, &out, None).unwrap_err().contains("not empty"));
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn failed_merge_keeps_the_old_file() {
+        let dir = folder("failed");
+        let new = dir.join("b.sceA");
+        fs::create_dir(dir.join("empty")).unwrap();
+        fs::write(&new, "old").unwrap();
+        let error = merge(&dir.join("empty"), &new, None, None).unwrap_err();
+        assert!(error.contains("empty"), "{error}");
+        assert_eq!(fs::read(&new).unwrap(), b"old");
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn frontend_names_are_known() {
+        for name in ["shift-jis", "mac-roman", "utf-8"] {
+            serde_json::from_value::<Encoding>(name.into()).unwrap();
+        }
+        for name in ["legacy", "embed"] {
+            serde_json::from_value::<Pictures>(name.into()).unwrap();
+        }
+    }
 }
