@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import type Folder16 from '@carbon/icons/es/folder/16.js';
+
 /** Shows a path, with a button to choose another one. */
 defineProps<{
   /** Name of the field. */
@@ -7,6 +9,8 @@ defineProps<{
   path: string;
   /** Text of the button. */
   button: string;
+  /** Icon of the button. */
+  icon: typeof Folder16;
   /** Hint below the path. */
   helper?: string;
 }>();
@@ -26,7 +30,10 @@ defineEmits<{
       :title="path"
       :helper-text="helper"
     />
-    <cds-button kind="tertiary" size="md" @click="$emit('choose')">{{ button }}</cds-button>
+    <cds-button kind="tertiary" size="md" @click="$emit('choose')">
+      {{ button }}
+      <cds-icon slot="icon" :icon.prop="icon" />
+    </cds-button>
   </div>
 </template>
 
