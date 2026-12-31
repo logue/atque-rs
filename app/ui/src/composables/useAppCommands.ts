@@ -8,12 +8,24 @@ export type Encoding = 'shift-jis' | 'mac-roman' | 'utf-8';
 /** How to store pictures in a scenario. */
 export type PictureMode = 'legacy' | 'embed';
 
+/** A note about data that needs attention. */
+export interface Notice {
+  /** Number of the level, or null for the whole scenario. */
+  level: number | null;
+  /** Name of the level. */
+  levelName: string | null;
+  /** Path in the level's folder, or in the scenario folder without a level. Null for the level as a whole. */
+  file: string | null;
+  /** What the user should know. */
+  message: string;
+}
+
 /** What a split wrote. */
 export interface SplitReport {
   /** Number of files. */
   count: number;
-  /** Messages about data that needs attention. */
-  warnings: string[];
+  /** Notes about data that needs attention. */
+  warnings: Notice[];
 }
 
 /** A place in a terminal text file that needs attention. */
@@ -123,8 +135,8 @@ export interface LoadedColors extends TerminalColors {
 export interface MergeReport {
   /** Size of the scenario file in bytes. */
   size: number;
-  /** Messages about data that needs attention. */
-  warnings: string[];
+  /** Notes about data that needs attention. */
+  warnings: Notice[];
 }
 
 /**

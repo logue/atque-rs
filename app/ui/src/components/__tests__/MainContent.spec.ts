@@ -13,18 +13,26 @@ import MainContent from '../MainContent.vue';
 import MergePanel from '../MergePanel.vue';
 import SplitPanel from '../SplitPanel.vue';
 
-import type { Finding, Preview } from '@/composables/useAppCommands';
+import type { Finding, Notice, Preview } from '@/composables/useAppCommands';
 
 /** Calls of the split and merge commands during a test. */
 let calls: [string, unknown][] = [];
 /** Answers of the dialogs, by command. */
 let answers: Record<string, string | null> = {};
+/** Warnings of the split command. */
+const warnings: Notice[] = [
+  { level: 1, levelName: 'First', file: 'First.term.txt', message: 'kept' },
+  { level: null, levelName: null, file: 'Resources/PICT/1.pct', message: 'kept, too' },
+  { level: 2, levelName: 'Second', file: null, message: 'lost' }
+];
 /** Findings of the lint command. */
 let findings: Finding[] = [];
 /** Answer of the preview command. */
 let preview: Preview = { findings: [], groups: [] };
 /** Error of the split and merge commands, or an empty string. */
 let failure = '';
+/** Options of the last file dialog. */
+let dialog: { directory?: boolean; defaultPath?: string; filters?: unknown } = {};
 
 /** Levels of the opened scenario. */
 const levels = [
@@ -66,11 +74,14 @@ beforeEach(() => {
   mockWindows('main');
   mockIPC((command, args) => {
     if (command.startsWith('plugin:event|')) return 1;
+    if (/^plugin:dialog\|(open|save)$/.test(command)) {
+      ({ options: dialog } = args as { options: typeof dialog });
+    }
     if (command in answers) return answers[command];
     calls.push([command, args]);
     // Tauri rejects with the plain string of the command.
     if (failure) return Promise.reject(failure);
-    if (command === 'split_scenario') return { count: 3, warnings: ['a: ignored'] };
+    if (command === 'split_scenario') return { count: 3, warnings };
     if (command === 'load_terminal_colors') {
       const marathon = ['#0f0', '#fff'];
       return { scheme: 'marathon', custom: [], marathon, rubicon: [], error: null };
@@ -85,6 +96,35 @@ beforeEach(() => {
     if (command === 'lint_terminals') return findings;
     if (command === 'merge_scenario') return { size: 1234, warnings: [] };
     return undefined;
+  });
+});
+
+describe('File dialogs', () => {
+  const both = [{ name: '*.sceA, *.imgA', extensions: ['sceA', 'imgA'] }];
+  const scenarios = [{ name: '*.sceA', extensions: ['sceA'] }];
+
+  it('limit the files to split, merge and edit by their extension', async () => {
+    const content = mountContent();
+    await press(content.getComponent(SplitPanel), 'Choose file');
+    expect(dialog.filters).toEqual(both);
+
+    const merge = content.getComponent(MergePanel);
+    answers['plugin:dialog|open'] = '/maps/A';
+    await press(merge, 'Choose folder');
+    expect(dialog.directory).toBe(true);
+    expect(dialog.filters).toBeUndefined();
+    await press(merge, 'Choose destination');
+    expect(dialog).toMatchObject({ defaultPath: '/maps/A merged.sceA', filters: both });
+
+    const edit = content.getComponent(EditPanel);
+    answers['plugin:dialog|open'] = '/maps/A.sceA';
+    await press(edit, 'Choose file');
+    expect(dialog.filters).toEqual(scenarios);
+    await press(edit, 'Save as');
+    expect(dialog).toMatchObject({ defaultPath: '/maps/A edited.sceA', filters: scenarios });
+
+    // Stops the delayed preview, which would run during another test.
+    content.unmount();
   });
 });
 
@@ -103,8 +143,15 @@ describe('SplitPanel', () => {
       ]
     ]);
     expect(notice(panel).title).toBe('Wrote 3 files');
-    expect(panel.text()).toContain('1 warning');
-    expect(panel.text()).toContain('a: ignored');
+    expect(panel.text()).toContain('3 warnings');
+    const rows = panel.findAll('cds-structured-list-row');
+    expect(
+      rows.map(row => row.findAll('cds-structured-list-cell').map(cell => cell.text()))
+    ).toEqual([
+      ['1', 'First', 'First.term.txt', 'kept'],
+      ['–', '–', 'Resources/PICT/1.pct', 'kept, too'],
+      ['2', 'Second', '–', 'lost']
+    ]);
     expect(useGlobalStore().loading).toBe(false);
   });
 

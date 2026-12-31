@@ -10,5 +10,7 @@ import { define } from 'rstack';
  */
 define.staged({
   '*.{js,ts,vue,mjs,cjs,mts,cts}': ['oxlint -c oxc.config.ts --fix', 'oxfmt -c oxc.config.ts'],
-  '*.{json,jsonc,md,mdx,css,scss,html,yml,yaml,toml}': 'oxfmt -c oxc.config.ts'
+  // Without the flag, a commit with nothing but ignored files fails.
+  '*.{json,jsonc,md,mdx,css,scss,html,yml,yaml,toml}':
+    'oxfmt -c oxc.config.ts --no-error-on-unmatched-pattern'
 });

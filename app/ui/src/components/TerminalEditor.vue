@@ -191,14 +191,16 @@ ja:
 
 <style lang="scss" scoped>
 .terminal-editor {
-  // Characters of all widths line up as in the game. The theme reads this.
-  --cds-code-02-font-family: 'Source Han Mono', 'Courier Prime', monospace;
+  // With Source Han Mono, characters of all widths line up as in the game. The
+  // bundled IBM Plex fonts stand in for it. The theme reads this.
+  --cds-code-02-font-family:
+    'Source Han Mono', 'Courier Prime', 'IBM Plex Mono', 'IBM Plex Sans JP', monospace;
 
   min-inline-size: 0;
   block-size: 28rem;
   min-block-size: 12rem;
   overflow: hidden;
-  resize: vertical;
   border-block-end: 1px solid var(--cds-border-strong);
+  resize: vertical;
 }
 </style>

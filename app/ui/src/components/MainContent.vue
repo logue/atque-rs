@@ -33,13 +33,13 @@ const { t } = useI18n();
   <div id="panel-split" role="tabpanel" aria-labelledby="tab-split">
     <split-panel />
   </div>
-  <div id="panel-merge" role="tabpanel" aria-labelledby="tab-merge" hidden>
+  <div id="panel-merge" hidden role="tabpanel" aria-labelledby="tab-merge">
     <merge-panel />
   </div>
-  <div id="panel-edit" role="tabpanel" aria-labelledby="tab-edit" hidden>
+  <div id="panel-edit" hidden role="tabpanel" aria-labelledby="tab-edit">
     <edit-panel />
   </div>
-  <div id="panel-lint" role="tabpanel" aria-labelledby="tab-lint" hidden>
+  <div id="panel-lint" hidden role="tabpanel" aria-labelledby="tab-lint">
     <lint-panel />
   </div>
 </template>

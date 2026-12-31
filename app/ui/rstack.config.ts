@@ -100,7 +100,9 @@ define.app(({ envMode }) => {
       overrideBrowserslist: ['chrome >= 105', 'safari >= 14'],
       // Tauri: debuggable output for `tauri build --debug`.
       minify: !isTauriDebug,
-      sourceMap: isTauriDebug
+      sourceMap: isTauriDebug,
+      // The license has to come with the fonts of the terminal preview.
+      copy: [{ from: './src/assets/fonts/OFL.txt', to: 'static/font/AlephJPTerminalMono-OFL.txt' }]
     },
     performance: {
       removeConsole: isTauriDebug ? false : ['log']

@@ -119,10 +119,25 @@ impl Warning {
     /// * `language` - Language of the sentence.
     #[must_use]
     pub fn message(&self, language: Language) -> String {
+        match language {
+            Language::English => self.to_string(),
+            Language::Japanese => format!("{}：{}", self.path, self.kind.message(language)),
+        }
+    }
+}
+
+impl WarningKind {
+    /// Returns what to know, without the file, as a sentence for the user.
+    ///
+    /// # Arguments
+    ///
+    /// * `language` - Language of the sentence.
+    #[must_use]
+    pub fn message(&self, language: Language) -> String {
         if language == Language::English {
             return self.to_string();
         }
-        let text = match &self.kind {
+        match self {
             WarningKind::NotConverted(error) => format!(
                 "変換できないため、元の形式のまま書き出しました。理由：{}",
                 error.message(language)
@@ -152,8 +167,7 @@ impl Warning {
             WarningKind::StoredInWad => {
                 "リソースフォークに収まらないため、WADに保存しました。".to_owned()
             }
-        };
-        format!("{}：{text}", self.path)
+        }
     }
 }
 

@@ -43,6 +43,7 @@
     "@codemirror/view": "^6.44.5",
     "@ibm/plex-mono": "^2.5.0",
     "@ibm/plex-sans": "^2.0.0",
+    "@ibm/plex-sans-jp": "^3.0.0",
     "@lezer/highlight": "^1.2.5",
     "@tauri-apps/api": "^2.13.0",
     "@tauri-apps/plugin-dialog": "^2.9.0",

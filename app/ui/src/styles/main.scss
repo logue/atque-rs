@@ -19,7 +19,40 @@
 @use '@carbon/styles/scss/themes';
 @use '@carbon/styles/scss/type';
 
-// IBM Plex Sans has no CJK glyphs, so these come from the operating system.
+// Weights of the interface, with the names in the files of IBM Plex Sans JP.
+$japanese-weights: (
+  400: 'Regular',
+  600: 'SemiBold'
+);
+
+// The components set "IBM Plex Sans" in their shadow DOM, where another name
+// has no effect. So the Japanese characters are added to that same family.
+@each $weight, $name in $japanese-weights {
+  @font-face {
+    font-family: 'IBM Plex Sans';
+    font-weight: $weight;
+    font-style: normal;
+    font-display: swap;
+    src: url('@ibm/plex-sans-jp/fonts/complete/woff2/hinted/IBMPlexSansJP-#{$name}.woff2')
+      format('woff2');
+
+    // Punctuation, kana, kanji and full-width forms, but nothing Latin.
+    unicode-range: U+2E80-9FFF, U+F900-FAFF, U+FE30-FE4F, U+FF00-FFEF, U+1F200-1F2FF, U+20000-2FA1F;
+  }
+
+  // Under its own name, it follows the monospaced fonts. There it also serves
+  // their italics, and symbols that they do not have.
+  @font-face {
+    font-family: 'IBM Plex Sans JP';
+    font-weight: $weight;
+    font-style: normal;
+    font-display: swap;
+    src: url('@ibm/plex-sans-jp/fonts/complete/woff2/hinted/IBMPlexSansJP-#{$name}.woff2')
+      format('woff2');
+  }
+}
+
+// The other fonts are for characters that IBM Plex does not have.
 $font-family:
   'IBM Plex Sans', system-ui, 'Hiragino Sans', 'Yu Gothic UI', 'Noto Sans CJK JP', sans-serif;
 
@@ -51,7 +84,7 @@ kbd,
 pre,
 samp,
 var {
-  font-family: 'IBM Plex Mono', monospace;
+  font-family: 'IBM Plex Mono', 'IBM Plex Sans JP', monospace;
   font-style: normal;
 }
 

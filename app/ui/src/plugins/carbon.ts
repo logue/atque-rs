@@ -8,6 +8,7 @@
  * @see {@link https://web-components.carbondesignsystem.com/ | Storybook}
  */
 import '@carbon/web-components/es/components/button/index.js';
+import '@carbon/web-components/es/components/card/index.js';
 import '@carbon/web-components/es/components/icon/index.js';
 import '@carbon/web-components/es/components/icon-button/index.js';
 import '@carbon/web-components/es/components/link/index.js';
@@ -19,6 +20,7 @@ import '@carbon/web-components/es/components/notification/index.js';
 import '@carbon/web-components/es/components/overflow-menu/index.js';
 import '@carbon/web-components/es/components/progress-bar/index.js';
 import '@carbon/web-components/es/components/select/index.js';
+import '@carbon/web-components/es/components/structured-list/index.js';
 import '@carbon/web-components/es/components/tabs/index.js';
 import '@carbon/web-components/es/components/text-input/index.js';
 import '@carbon/web-components/es/components/tile/index.js';

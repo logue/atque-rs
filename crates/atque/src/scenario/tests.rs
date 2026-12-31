@@ -751,3 +751,29 @@ fn wide_terminal_pictures_get_their_frame() {
         assert_eq!(frame_widths(&merged.data), expected);
     }
 }
+
+#[test]
+fn warnings_tell_the_level_and_the_file() {
+    let place = |path: &str, kind| {
+        let path = path.to_owned();
+        let warning = Warning { path, kind };
+        let place = warning.place();
+        let text = |part: Option<&str>| part.unwrap_or("-").to_owned();
+        (place.level, text(place.level_name), text(place.file))
+    };
+    let part = |level, name: &str, file: &str| (level, name.to_owned(), file.to_owned());
+    for (path, expected) in [
+        ("01 a b/a b.term.txt", part(Some(1), "a b", "a b.term.txt")),
+        ("01 a/x/y.txt", part(Some(1), "a", "x/y.txt")),
+        ("01/a.sceA", part(Some(1), "-", "a.sceA")),
+        (
+            "Resources/PICT/1.pct",
+            part(None, "-", "Resources/PICT/1.pct"),
+        ),
+        ("01 notes.txt", part(None, "-", "01 notes.txt")),
+    ] {
+        assert_eq!(place(path, WarningKind::Ignored), expected);
+    }
+    let lost = WarningKind::Lost("the name in the level selection");
+    assert_eq!(place("01 a", lost), part(Some(1), "a", "-"));
+}

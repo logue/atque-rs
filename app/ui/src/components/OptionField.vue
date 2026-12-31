@@ -19,9 +19,9 @@ const model = defineModel<T>({ required: true });
   <!-- `.attr`: cds-select reads the attributes of its items when it first renders,
        and a property would only become an attribute after that. -->
   <cds-select
+    :value.prop="model"
     :label-text="label"
     :helper-text="helper"
-    :value.prop="model"
     :disabled.prop="disabled"
     @cds-select-selected="model = $event.detail.value"
   >

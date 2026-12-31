@@ -9,6 +9,9 @@ minimumReleaseAge: 0
 cargo:
   enabled: true
 
+overrides:
+  parse5: '>=8.1.1'
+
 packages:
   - app/*
   - packages/*
@@ -60,8 +63,6 @@ permissions:
     build: false
   '@ibm/plex-sans-jp':
     build: false
-  '@ibm/plex-sans-kr':
-    build: false
   '@ibm/plex-sans-thai':
     build: false
   '@ibm/plex-sans-thai-looped':
@@ -75,6 +76,4 @@ permissions:
   esbuild:
     build: true
   rstack:
-    skills: true
-  taze:
     skills: true

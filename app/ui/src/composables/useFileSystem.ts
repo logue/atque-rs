@@ -1,6 +1,30 @@
 import { open, save } from '@tauri-apps/plugin-dialog';
 import { exists, readFile, writeFile } from '@tauri-apps/plugin-fs';
 
+/** Extensions of the files that can be split, and written by a merge. */
+export const SPLITTABLE_EXTENSIONS = ['sceA', 'imgA'] as const;
+
+/** Extensions of the files with levels, and so with terminals. */
+export const SCENARIO_EXTENSIONS = ['sceA'] as const;
+
+/**
+ * Makes the filter that limits a file dialog to some extensions.
+ *
+ * @param extensions Extensions without a dot. Nothing is filtered without any.
+ * @returns Filters for `selectFiles` and `saveFile`.
+ * @example
+ * extensionFilters(['sceA', 'imgA']); // [{ name: '*.sceA, *.imgA', … }]
+ */
+export const extensionFilters = (extensions: readonly string[] = []) =>
+  extensions.length === 0
+    ? undefined
+    : [
+        {
+          name: extensions.map(extension => `*.${extension}`).join(', '),
+          extensions: [...extensions]
+        }
+      ];
+
 /**
  * Provides filesystem and dialog helper functions backed by Tauri plugins.
  *

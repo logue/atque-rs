@@ -6,14 +6,18 @@ There are no ready-made downloads yet. See the build page for your operating sys
 
 ## Split
 
-1. On the **Split** tab, choose the scenario file. The app suggests a folder next to it.
+![Split](/assets/split.png)
+
+1. On the **Split** tab, choose the scenario file (`.sceA`) or images file (`.imgA`). The app suggests a folder next to it.
 2. To use another folder, choose one. It must be new or empty, so that edited files are never overwritten.
 3. For English scenarios, set **Text encoding** to Mac OS Roman.
 4. Press **Split**.
 
 ## Merge
 
-1. On the **Merge** tab, choose the folder, then the destination file. Keep the original scenario, and save under another name.
+![Merge](/assets/merge.png)
+
+1. On the **Merge** tab, choose the folder, then the destination file (`.sceA` or `.imgA`). For a folder split from an images file, change the extension of the destination to `.imgA`. Keep the original scenario, and save under another name.
 2. Change **Text encoding** and **PNG pictures** if needed. By default, the settings in `atque.toml` apply.
 3. Press **Merge**.
 
@@ -23,9 +27,11 @@ If something is wrong, the app shows the file to fix and writes no scenario. War
 
 ## Edit Terminals
 
+![Edit Terminals](/assets/edit_terminals.png)
+
 On the **Edit terminals** tab, you can edit the terminals of a scenario file without splitting it. Everything else in the file stays the same, except for the frame of wide pictures (see below).
 
-1. Choose the scenario file, then a **Level**. For English scenarios, set **Text encoding** to Mac OS Roman.
+1. Choose the scenario file (`.sceA`), then a **Level**. For English scenarios, set **Text encoding** to Mac OS Roman.
 2. Edit the text. It has the same format as the `.term.txt` files. The preview next to it shows the group that the cursor is in, with the line breaks of the game.
 3. Mistakes are listed below the preview. Press one to move the cursor there. They are also marked in the text.
 4. Press **Save**. The first time, the app asks for a file; keep the original scenario. After that, it replaces the same file without asking.
@@ -34,11 +40,13 @@ The editor colors directives and codes. The background of `$C0` to `$C7` is the 
 
 Levels with changes are marked with `*`, and all of them are saved together. Nothing can be saved while a level has errors.
 
-The preview uses the fonts of your computer. It comes closest to Aleph One JP if Source Han Mono is installed. It shows only pictures that are in the scenario file. Pictures that are 614 pixels wide cover the whole terminal, with the text on top. If such a picture has lost its Cinemascope frame, Aleph One shows it smaller. A note says so, and saving adds the frame. **Save as** also does this without other changes.
+The preview uses the same font as Aleph One JP, also for bold and italic text. It comes with the app. For scenarios in Mac OS Roman, the preview uses Courier Prime if it is installed on your computer, and otherwise IBM Plex Mono. It shows only pictures that are in the scenario file. Pictures that are 614 pixels wide cover the whole terminal, with the text on top. If such a picture has lost its Cinemascope frame, Aleph One shows it smaller. A note says so, and saving adds the frame. **Save as** also does this without other changes.
 
 The text colors come from the [settings](#terminal-text-colors).
 
 ### Terminal Text Colors
+
+![settings](/assets/settings.png)
 
 Open **Settings** with the gear button at the top, and select the **Terminal text colors** for the editor and the preview. Scenario files do not change.
 
@@ -64,6 +72,10 @@ custom = ["#00ff00", "#ffffff", "#ff0000", "#009c00", "#a4adeb", "#a5a5a5", "#af
 
 If you edit this file yourself, restart the app to use the changes.
 
+![Edit Terminals (Rubicon)](/assets/edit_terminals_rubicon.png)
+
 ## Check Terminals
+
+![Check Terminals](/assets/check_terminals.png)
 
 On the **Check terminals** tab, choose a split folder and press **Check**. The app lists mistakes with their file, line and column, and changes no files. See [Command Line](./command-line.md#check-terminals) for what it finds.
