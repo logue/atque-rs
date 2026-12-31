@@ -9,7 +9,7 @@
 Splits and merges [Marathon](https://alephone.lhowon.org/) / Aleph One scenarios. It is a Rust port of [Atque](https://codeberg.org/treellama/atque), written from scratch.
 
 > [!NOTE]
-> Atque-rs is at an early stage: merged scenarios have had little testing in the game, so keep a copy of the original. See [PLAN.md](PLAN.md) for the design and the roadmap (in Japanese).
+> Atque-rs is at an early stage: keep a copy of the original scenario. See [PLAN.md](PLAN.md) for the design and the roadmap (in Japanese).
 
 ## Tech Stack
 
