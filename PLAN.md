@@ -82,6 +82,7 @@ atque-rs/
 │   │   ├── src/
 │   │   │   ├── lib.rs            # コア API（FS 非依存、&[u8] in/out）
 │   │   │   ├── error.rs          # エラー型
+│   │   │   ├── message.rs        # 警告とエラーの日本語訳
 │   │   │   ├── bytes.rs          # 範囲検査付きの読み取り（内部用）
 │   │   │   ├── wad.rs            # WAD2 パーサー / シリアライザ
 │   │   │   ├── macbinary.rs      # MacBinary II

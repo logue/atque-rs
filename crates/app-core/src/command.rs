@@ -4,13 +4,14 @@
 
 use std::path::{Path, PathBuf};
 
+use atque::Language;
 use atque::encoding::TextEncoding;
 use atque::scenario::{self, MergeOptions, PictureMode, Warning};
 use atque_desktop_lib::{LogLevel, send_log_with_handle};
 use serde::{Deserialize, Serialize};
 use tauri::AppHandle;
 
-use crate::files;
+use crate::files::{self, FileError};
 
 /// Text encodings that the frontend can choose.
 #[derive(Debug, Clone, Copy, Deserialize)]
@@ -54,6 +55,25 @@ impl From<Pictures> for PictureMode {
     }
 }
 
+/// Languages of the frontend, for errors and warnings.
+#[derive(Debug, Clone, Copy, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Locale {
+    /// English
+    En,
+    /// Japanese
+    Ja,
+}
+
+impl From<Locale> for Language {
+    fn from(locale: Locale) -> Self {
+        match locale {
+            Locale::En => Self::English,
+            Locale::Ja => Self::Japanese,
+        }
+    }
+}
+
 /// What a split wrote.
 #[derive(Debug, Serialize)]
 pub struct SplitReport {
@@ -87,6 +107,7 @@ pub async fn get_app_version() -> Result<String, String> {
 /// * `scenario` - Path of the scenario file
 /// * `folder` - Path of the folder to write, which must be new or empty
 /// * `encoding` - Encoding of the text in the scenario, or `None` to detect it
+/// * `locale` - Language of errors and warnings
 /// * `app` - Tauri application handle
 ///
 /// # Errors
@@ -96,9 +117,13 @@ pub async fn split_scenario(
     scenario: PathBuf,
     folder: PathBuf,
     encoding: Option<Encoding>,
+    locale: Locale,
     app: AppHandle,
 ) -> Result<SplitReport, String> {
-    run(app, "Split", move || split(&scenario, &folder, encoding)).await
+    run(app, "Split", move || {
+        split(&scenario, &folder, encoding, locale.into())
+    })
+    .await
 }
 
 /// Merges a folder into a scenario file.
@@ -110,6 +135,7 @@ pub async fn split_scenario(
 /// * `scenario` - Path of the scenario file to write
 /// * `encoding` - Encoding for the text, or `None` for the one of the folder
 /// * `pictures` - How to store pictures, or `None` for the way of the folder
+/// * `locale` - Language of errors and warnings
 /// * `app` - Tauri application handle
 ///
 /// # Errors
@@ -120,10 +146,11 @@ pub async fn merge_scenario(
     scenario: PathBuf,
     encoding: Option<Encoding>,
     pictures: Option<Pictures>,
+    locale: Locale,
     app: AppHandle,
 ) -> Result<MergeReport, String> {
     run(app, "Merge", move || {
-        merge(&folder, &scenario, encoding, pictures)
+        merge(&folder, &scenario, encoding, pictures, locale.into())
     })
     .await
 }
@@ -147,15 +174,26 @@ async fn run<T: Send + 'static>(
 }
 
 /// Does the work of [`split_scenario`].
-fn split(path: &Path, folder: &Path, encoding: Option<Encoding>) -> Result<SplitReport, String> {
-    files::check_new_folder(folder)?;
-    let data = files::read(path)?;
-    let split = scenario::split(&data, encoding.map(Into::into))
-        .map_err(|error| format!("{}: {error}", path.display()))?;
-    files::write_folder(folder, &split.files)?;
+fn split(
+    path: &Path,
+    folder: &Path,
+    encoding: Option<Encoding>,
+    language: Language,
+) -> Result<SplitReport, String> {
+    let message = |error: FileError| error.message(language);
+    files::check_new_folder(folder).map_err(message)?;
+    let data = files::read(path).map_err(message)?;
+    let split = scenario::split(&data, encoding.map(Into::into)).map_err(|error| {
+        atque::Error::File {
+            path: path.display().to_string(),
+            source: Box::new(error),
+        }
+        .message(language)
+    })?;
+    files::write_folder(folder, &split.files).map_err(message)?;
     Ok(SplitReport {
         count: split.files.len(),
-        warnings: messages(&split.warnings),
+        warnings: messages(&split.warnings, language),
     })
 }
 
@@ -165,27 +203,29 @@ fn merge(
     path: &Path,
     encoding: Option<Encoding>,
     pictures: Option<Pictures>,
+    language: Language,
 ) -> Result<MergeReport, String> {
-    files::check_new_file(path, true)?;
-    let files = files::read_folder(folder)?;
-    if files.is_empty() {
-        return Err(format!("{}: the folder is empty", folder.display()));
-    }
+    let message = |error: FileError| error.message(language);
+    files::check_new_file(path, true).map_err(message)?;
+    let files = files::read_folder(folder).map_err(message)?;
     let options = MergeOptions {
         encoding: encoding.map(Into::into),
         pictures: pictures.map(Into::into),
     };
-    let merged = scenario::merge(&files, options).map_err(|error| error.to_string())?;
-    files::write_file(path, &merged.data)?;
+    let merged = scenario::merge(&files, options).map_err(|error| error.message(language))?;
+    files::write_file(path, &merged.data).map_err(message)?;
     Ok(MergeReport {
         size: merged.data.len(),
-        warnings: messages(&merged.warnings),
+        warnings: messages(&merged.warnings, language),
     })
 }
 
 /// Turns warnings into messages for the user.
-fn messages(warnings: &[Warning]) -> Vec<String> {
-    warnings.iter().map(ToString::to_string).collect()
+fn messages(warnings: &[Warning], language: Language) -> Vec<String> {
+    warnings
+        .iter()
+        .map(|warning| warning.message(language))
+        .collect()
 }
 
 #[cfg(test)]
@@ -235,14 +275,18 @@ mod tests {
         fs::write(&old, scenario()).unwrap();
         fs::write(&new, "replaced").unwrap();
 
-        assert!(split(&old, &out, None).unwrap().count > 0);
-        let report = merge(&out, &new, None, None).unwrap();
+        assert!(split(&old, &out, None, Language::English).unwrap().count > 0);
+        let report = merge(&out, &new, None, None, Language::English).unwrap();
         let data = fs::read(&new).unwrap();
         assert_eq!(report.size, data.len());
         assert!(data == scenario());
 
         // The files of the first split may have been edited.
-        assert!(split(&old, &out, None).unwrap_err().contains("not empty"));
+        assert!(
+            split(&old, &out, None, Language::English)
+                .unwrap_err()
+                .contains("not empty")
+        );
         fs::remove_dir_all(dir).unwrap();
     }
 
@@ -252,9 +296,22 @@ mod tests {
         let new = dir.join("b.sceA");
         fs::create_dir(dir.join("empty")).unwrap();
         fs::write(&new, "old").unwrap();
-        let error = merge(&dir.join("empty"), &new, None, None).unwrap_err();
-        assert!(error.contains("empty"), "{error}");
+        let error = merge(&dir.join("empty"), &new, None, None, Language::Japanese).unwrap_err();
+        assert!(error.ends_with("：フォルダーが空です。"), "{error}");
         assert_eq!(fs::read(&new).unwrap(), b"old");
+        // Errors of the operating system and of the library are translated, too.
+        let error = split(
+            &dir.join("none"),
+            &dir.join("out"),
+            None,
+            Language::Japanese,
+        );
+        let error = error.unwrap_err();
+        assert!(error.ends_with("none：見つかりません。"), "{error}");
+        fs::create_dir(dir.join("bad")).unwrap();
+        fs::write(dir.join("bad/atque.toml"), "color = \"red\"").unwrap();
+        let error = merge(&dir.join("bad"), &new, None, None, Language::Japanese).unwrap_err();
+        assert_eq!(error, "atque.toml：不明なキーがあります。");
         fs::remove_dir_all(dir).unwrap();
     }
 
@@ -262,6 +319,9 @@ mod tests {
     fn frontend_names_are_known() {
         for name in ["shift-jis", "mac-roman", "utf-8"] {
             serde_json::from_value::<Encoding>(name.into()).unwrap();
+        }
+        for name in ["en", "ja"] {
+            serde_json::from_value::<Locale>(name.into()).unwrap();
         }
         for name in ["legacy", "embed"] {
             serde_json::from_value::<Pictures>(name.into()).unwrap();

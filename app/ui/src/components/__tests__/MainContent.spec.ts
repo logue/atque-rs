@@ -66,7 +66,10 @@ describe('SplitPanel', () => {
 
     await press(panel, 'Split');
     expect(calls).toEqual([
-      ['split_scenario', { scenario: '/maps/My Map.sceA', folder: '/maps/My Map', encoding: null }]
+      [
+        'split_scenario',
+        { scenario: '/maps/My Map.sceA', folder: '/maps/My Map', encoding: null, locale: 'en' }
+      ]
     ]);
     expect(notice(panel).title).toBe('Wrote 3 files');
     expect(panel.text()).toContain('1 warning');
@@ -129,7 +132,8 @@ describe('MergePanel', () => {
           folder: '/maps/Map',
           scenario: '/maps/New.sceA',
           encoding: 'mac-roman',
-          pictures: 'embed'
+          pictures: 'embed',
+          locale: 'en'
         }
       ]
     ]);

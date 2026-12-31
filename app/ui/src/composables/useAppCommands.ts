@@ -1,5 +1,7 @@
 import { invoke } from '@tauri-apps/api/core';
 
+import { i18n } from '@/plugins/i18n';
+
 /** Text encoding of a scenario. */
 export type Encoding = 'shift-jis' | 'mac-roman' | 'utf-8';
 
@@ -35,14 +37,19 @@ export function useAppCommands() {
    * @param folder Path of the folder to write, which must be new or empty.
    * @param encoding Encoding of the text in the scenario, or null to detect it.
    * @returns What was written.
-   * @throws The message of the backend, as a string.
+   * @throws The message of the backend in the language of the UI, as a string.
    */
   const splitScenario = async (
     scenario: string,
     folder: string,
     encoding: Encoding | null
   ): Promise<SplitReport> => {
-    return await invoke<SplitReport>('split_scenario', { scenario, folder, encoding });
+    return await invoke<SplitReport>('split_scenario', {
+      scenario,
+      folder,
+      encoding,
+      locale: i18n.global.locale.value
+    });
   };
 
   /**
@@ -53,7 +60,7 @@ export function useAppCommands() {
    * @param encoding Encoding for the text, or null for the one of the folder.
    * @param pictures How to store pictures, or null for the way of the folder.
    * @returns What was written.
-   * @throws The message of the backend, as a string.
+   * @throws The message of the backend in the language of the UI, as a string.
    */
   const mergeScenario = async (
     folder: string,
@@ -61,7 +68,13 @@ export function useAppCommands() {
     encoding: Encoding | null,
     pictures: PictureMode | null
   ): Promise<MergeReport> => {
-    return await invoke<MergeReport>('merge_scenario', { folder, scenario, encoding, pictures });
+    return await invoke<MergeReport>('merge_scenario', {
+      folder,
+      scenario,
+      encoding,
+      pictures,
+      locale: i18n.global.locale.value
+    });
   };
 
   /**

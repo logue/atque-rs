@@ -2,6 +2,7 @@
 
 mod files;
 
+use std::error::Error;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
@@ -136,7 +137,7 @@ fn main() -> ExitCode {
 /// # Errors
 ///
 /// The message to show.
-fn run(command: Command) -> Result<String, String> {
+fn run(command: Command) -> Result<String, Box<dyn Error>> {
     match command {
         Command::Split {
             scenario,
@@ -161,14 +162,11 @@ fn run(command: Command) -> Result<String, String> {
         } => {
             files::check_new_file(&scenario, force)?;
             let files = files::read_folder(&folder)?;
-            if files.is_empty() {
-                return Err(format!("{}: the folder is empty", folder.display()));
-            }
             let options = MergeOptions {
                 encoding: target_encoding.map(Into::into),
                 pictures: pictures.map(Into::into),
             };
-            let merged = scenario::merge(&files, options).map_err(|error| error.to_string())?;
+            let merged = scenario::merge(&files, options)?;
             files::write_file(&scenario, &merged.data)?;
             show(&merged.warnings);
             let size = merged.data.len();

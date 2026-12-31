@@ -19,4 +19,4 @@ There are no ready-made downloads yet. See the build page for your operating sys
 
 If you merge again after more edits, the app replaces the same destination file without asking.
 
-If something is wrong, the app shows the file to fix and writes no scenario. Warnings do not stop a split or merge. These messages are in English.
+If something is wrong, the app shows the file to fix and writes no scenario. Warnings do not stop a split or merge.

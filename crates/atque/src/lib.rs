@@ -12,6 +12,7 @@ pub mod encoding;
 mod error;
 pub mod macbinary;
 pub mod media;
+mod message;
 mod picture;
 pub mod resource;
 pub mod scenario;
@@ -22,4 +23,5 @@ pub mod terminal;
 pub mod wad;
 
 pub use error::{Error, Result};
+pub use message::Language;
 pub use tag::Tag;
